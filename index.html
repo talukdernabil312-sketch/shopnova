@@ -1504,7 +1504,7 @@ async function submitSellerKyc(){
  const business_address=document.getElementById("kycAddress")?.value.trim()||"";
  const nid_number=(document.getElementById("kycNidNumber")?.value||"").replace(/\D/g,"");
  const nidFile=document.getElementById("kycNidFile")?.files?.[0],tradeFile=document.getElementById("kycTradeFile")?.files?.[0];
- if(legal_name.length<2||!business_address||nid_last4.length!==4||!nidFile){msg.textContent="Complete required fields and attach your ID document.";return}
+ if(legal_name.length<2||!business_address||![10,13,17].includes(nid_number.length)||!nidFile){msg.textContent="Enter a valid 10, 13 or 17 digit NID number and attach your ID document.";return}
  const button=document.querySelector("#modal .primary");if(button)button.disabled=true;msg.textContent="Uploading securely…";
  const uploadedPaths=[];
  try{
@@ -1514,10 +1514,10 @@ async function submitSellerKyc(){
   if(trade_license_path)uploadedPaths.push(trade_license_path);
   const isResubmission=document.getElementById("kycResubmission")?.value==="true";
   if(isResubmission){
-   const {data,error}=await db.rpc("bazarika_resubmit_seller_kyc",{p_legal_name:legal_name,p_business_type:business_type,p_business_address:business_address,p_nid_last4:nid_last4,p_nid_document_path:nid_document_path,p_trade_license_path:trade_license_path});
+   const {data,error}=await db.rpc("bazarika_resubmit_seller_kyc_v2",{p_legal_name:legal_name,p_business_type:business_type,p_business_address:business_address,p_nid_number:nid_number,p_nid_document_path:nid_document_path,p_trade_license_path:trade_license_path});
    if(error)throw error;if(!data?.success)throw new Error("Resubmission could not be confirmed.");
   }else{
-   const {error}=await db.from("shopnova_seller_kyc").insert({user_id:user.id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status:"pending"});
+   const {error}=await db.rpc("bazarika_submit_seller_kyc_v2",{p_legal_name:legal_name,p_business_type:business_type,p_business_address:business_address,p_nid_number:nid_number,p_nid_document_path:nid_document_path,p_trade_license_path:trade_license_path});
    if(error)throw error;
   }
   modal("<h2>Verification submitted</h2><p>Your documents are submitted for admin review. Product publishing remains locked until seller approval.</p>");
