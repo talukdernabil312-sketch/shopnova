@@ -187,7 +187,7 @@ async function adminTab(which,existing){
  }else{
   const {data,error}=await db.from('products').select('id,name,price,stock_quantity,is_active,categories(name)').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
-  body.innerHTML='<p class="muted">New seller listings start hidden until you approve them. Review product details before publishing.</p><div class="tablewrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Action</th></tr></thead><tbody>'+(data||[]).map(p=>'<tr><td>'+escapeHTML(p.name)+'</td><td>'+escapeHTML(p.categories?.name||'General')+'</td><td>'+money(p.price)+'</td><td>'+p.stock_quantity+'</td><td>'+(p.is_active?'Published':'Pending review')+'</td><td><button onclick="setShopNovaProductActive(&quot;'+p.id+'&quot;,'+(!p.is_active)+')">'+(p.is_active?'Unpublish':'Approve & publish')+'</button></td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<div class="empty">No seller products have been submitted yet.</div>');
+  body.innerHTML='<p class="muted">New seller listings start hidden until you approve them. Review product details before publishing.</p><div class="tablewrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Action</th></tr></thead><tbody>'+(data||[]).map(p=>'<tr><td>'+escapeHTML(p.name)+'</td><td>'+escapeHTML(p.categories?.name||'General')+'</td><td>'+money(p.price)+'</td><td>'<input id="adminStock-'+p.id+'" type="number" min="0" step="1" value="'+p.stock_quantity+'" style="width:76px"><button onclick="adminUpdateProductStock(&quot;'+p.id+'&quot;)">Save</button></td><td>'+(p.is_active?'Published':'Pending review')+'</td><td><button onclick="setShopNovaProductActive(&quot;'+p.id+'&quot;,'+(!p.is_active)+')">'+(p.is_active?'Unpublish':'Approve & publish')+'</button></td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<div class="empty">No seller products have been submitted yet.</div>');
  }
 }
 async function saveShopNovaShipment(orderId){
@@ -353,6 +353,13 @@ async function sellerAddProductForm(){
  const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");
  if(error){alert(error.message);return}
  modal(`<h2>List a product</h2><div class="field"><label>Product name</label><input id="spName" maxlength="120"></div><div class="field"><label>Category</label><select id="spCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="spPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="spStock" type="number" min="0" value="1"></div></div><div class="field"><label>Product image (optional, JPG/PNG/WEBP/AVIF, max 5 MB)</label><input id="spImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or image URL (optional)</label><input id="spImage" type="url"></div><div class="field"><label>Description</label><textarea id="spDesc" maxlength="2000"></textarea></div><button class="primary" onclick="sellerSaveProduct()">Submit product</button>`);
+}
+async function adminUpdateProductStock(id){
+ const input=document.getElementById("adminStock-"+id),stock_quantity=Number(input?.value);
+ if(!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Stock must be a whole number zero or greater.");return}
+ const {error}=await db.from("products").update({stock_quantity}).eq("id",id);
+ if(error){alert("Stock update failed: "+error.message);return}
+ toast("Product stock updated");await adminTab("products");
 }
 async function setShopNovaProductActive(id,is_active){
  const {error}=await db.from("products").update({is_active}).eq("id",id);
