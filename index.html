@@ -893,13 +893,13 @@ async function updateStaffOrderStatus(orderId){
 async function renderOwnerStaffControl(host){
  const roles=[
   ["operations_manager","Operations Manager"],["finance_manager","Finance Manager"],
-  ["marketing_manager","Marketing Manager"],["customer_support","Customer Support"],
-  ["product_moderator","Product Moderator"],["seller_manager","Seller Manager"],["analyst","Analyst"]
+["customer_support","Customer Support"],
+  ["product_moderator","Product Moderator"],["seller_manager","Seller Manager"]
  ];
  const {data,error}=await db.rpc("bazarika_owner_list_staff");
  if(error){host.innerHTML='<div class="notice danger">Staff list could not be loaded.</div>';return}
  host.innerHTML='<div class="notice"><strong>Owner-only area.</strong> This control centre is not shown to buyers, sellers, or public visitors. Staff members cannot open owner controls or assign roles.</div>'+
- '<h3>Assign a staff role</h3><p class="muted">Find an already registered team member by email, then assign only the required role. Never share your owner password or OTP.</p>'+
+ '<h3>Assign a staff role</h3><p class="muted">Find an already registered team member by email, then assign only the required role. Marketing Manager and Analyst roles remain unavailable until their separate workspaces and permission checks are implemented. Never share your owner password or OTP.</p>'+
  '<label>Registered team member email<input id="bazarikaStaffEmail" type="email" autocomplete="off" placeholder="member@example.com"></label><button class="navbtn" type="button" onclick="searchBazarikaStaffAccount()">Find account</button><input id="bazarikaStaffUserId" type="hidden"><div id="bazarikaStaffLookupResult" class="muted" aria-live="polite">Search an existing Bazarika account by its registered email.</div>'+
  '<label>Position<select id="bazarikaStaffRole">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join("")+'</select></label>'+
  '<label>Reason (optional)<input id="bazarikaStaffReason" maxlength="500" placeholder="Why this access is needed"></label>'+
