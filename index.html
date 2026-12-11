@@ -1095,7 +1095,7 @@ async function sellerEditProduct(id){
  <div class="row"><div class="field"><label>Price (BDT) *</label><input id="sePrice" type="number" min="1" step="0.01" value="${Number(p.price)}"></div><div class="field"><label>Previous price</label><input id="seCompare" type="number" min="1" step="0.01" value="${p.compare_at_price??""}"></div><div class="field"><label>Stock</label><input id="seStock" type="number" min="0" max="1000000" value="${p.stock_quantity}"></div></div>
  <div class="row"><div class="field"><label>SKU</label><input id="seSku" maxlength="80" value="${escapeHTML(p.sku||"")}"></div><div class="field"><label>Condition</label><select id="seCondition"><option value="new" ${p.condition==="new"?"selected":""}>New</option><option value="used" ${p.condition==="used"?"selected":""}>Used</option><option value="refurbished" ${p.condition==="refurbished"?"selected":""}>Refurbished</option></select></div></div>
  <div class="row"><div class="field"><label>Warranty</label><input id="seWarranty" maxlength="120" value="${escapeHTML(p.warranty||"")}"></div><div class="field"><label>Country of origin</label><input id="seOrigin" maxlength="80" value="${escapeHTML(p.origin_country||"")}"></div></div>
- <div class="field"><label>Add product gallery photos (optional)</label><input id="seImageFile" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></div><small class="muted">Current gallery: ${(p.gallery_images||[]).length|| (p.image_url?1:0)} photos. Add up to 8 in total.</small>
+ <div class="field"><label>Add product gallery photos (optional)</label><input id="seImageFile" type="file" multiple data-existing-gallery="${escapeHTML(JSON.stringify((p.gallery_images||[]).length?p.gallery_images:(p.image_url?[p.image_url]:[])))}" accept="image/jpeg,image/png,image/webp,image/avif"></div><small class="muted">Current gallery: ${(p.gallery_images||[]).length|| (p.image_url?1:0)} photos. Add up to 8 in total.</small>
  <div class="field"><label>Description *</label><textarea id="seDesc" maxlength="4000" rows="4">${escapeHTML(p.description||"")}</textarea></div>
  <div class="field"><label>Specifications (Feature: Value per line)</label><textarea id="seSpecs" maxlength="3000" rows="4">${escapeHTML(specs)}</textarea></div>
  <div class="field"><label>Return policy</label><input id="seReturn" maxlength="300" value="${escapeHTML(p.return_policy||"")}"></div>
@@ -1109,8 +1109,12 @@ async function sellerUpdateProduct(id){
  if(name.length<3||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){alert("Check product name, price, stock and description.");return}
  if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
  try{
-  const uploaded=await uploadBazarikaProductImage("seImageFile");
-  const changes={name,price,compare_at_price,sku:val("seSku")||null,stock_quantity,description,brand:val("seBrand")||null,model:val("seModel")||null,condition:val("seCondition"),warranty:val("seWarranty")||null,origin_country:val("seOrigin")||null,specifications,return_policy:val("seReturn")||null,shipping_info:val("seShipping")||null};
+  const imageInput=document.getElementById("seImageFile");
+  let existingGallery=[];try{existingGallery=JSON.parse(imageInput?.dataset.existingGallery||"[]")}catch(e){existingGallery=[]}
+  const uploadedImages=await uploadBazarikaProductImages("seImageFile");
+  if(existingGallery.length+uploadedImages.length>8)throw new Error("A product can have up to 8 gallery images.");
+  const gallery_images=[...existingGallery,...uploadedImages];
+  const changes={name,price,compare_at_price,sku:val("seSku")||null,stock_quantity,description,brand:val("seBrand")||null,model:val("seModel")||null,condition:val("seCondition"),warranty:val("seWarranty")||null,origin_country:val("seOrigin")||null,specifications,return_policy:val("seReturn")||null,shipping_info:val("seShipping")||null,gallery_images};
   if(uploadedImages.length&&!p.image_url)changes.image_url=uploadedImages[0];
   const {error}=await db.from("products").update(changes).eq("id",id).eq("seller_id",user.id).eq("is_active",false);
   if(error)throw error;
@@ -1127,8 +1131,10 @@ async function sellerSaveProduct(){
  if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
  if(Object.keys(specifications).length>30){alert("Add no more than 30 specification rows.");return}
  try{
-  const uploaded=await uploadBazarikaProductImage("spImageFile"),image_url=uploaded||val("spImage")||null;
+  const uploadedImages=await uploadBazarikaProductImages("spImageFile"),image_url=uploadedImages[0]||val("spImage")||null;
   if(!image_url)throw new Error("Please add at least one clear product image.");
+  const gallery_images=uploadedImages.length?uploadedImages:[image_url];
+  if(gallery_images.length>8)throw new Error("A product can have up to 8 gallery images.");
   const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);
   const {error}=await db.from("products").insert({name,slug,category_id,price,compare_at_price,sku,stock_quantity,image_url,description,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,gallery_images,is_active:false,is_featured:false,seller_id:user.id});
   if(error)throw error;
