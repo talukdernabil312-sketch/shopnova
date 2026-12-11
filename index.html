@@ -6,7 +6,7 @@
 <meta name="description" content="Discover trusted products from independent sellers, shop with confidence, and grow your business across Bangladesh with Bazarika.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Bazarika"><meta property="og:title" content="Bazarika — Shop the Better Way"><meta property="og:description" content="বাংলার হাট, সবার বাজার। Discover, shop and sell with Bazarika.">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Bazarika — Shop the Better Way"><meta name="twitter:description" content="Discover, shop and sell with confidence on Bazarika.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23103c3a'/%3E%3Cpath d='M13 28 32 13l19 15v22H13z' fill='%23f5b94c'/%3E%3Cpath d='M24 50V34h16v16M9 28h46' fill='none' stroke='%23103c3a' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 .skip-link{position:absolute;left:12px;top:-60px;z-index:100;background:#fff;color:#25215d;padding:10px 14px;border-radius:9px;box-shadow:var(--shadow)}.skip-link:focus{top:12px}
@@ -834,5 +834,6 @@ async function uploadShopNovaProductImage(inputId){
  return pub.publicUrl;
 }
 function toast(s){let t=document.createElement("div");t.textContent=s;t.style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172033;color:white;padding:12px 18px;border-radius:10px;z-index:50";document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(error=>console.warn("Bazarika offline support:",error)));}
 init();
 </script></body></html>
