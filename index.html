@@ -702,7 +702,7 @@ async function verifyCustomerPhoneOtp(){
  if(status)status.textContent="Verifying phone number…";
  try{
   const {error}=await db.auth.verifyOtp({phone,token,type:"phone_change"});
-  if(error){if(status)status.textContent=error.status===429?"Too many verification attempts. Please wait and try again.":"Verification failed. Check the code or request a new one.";return}
+  if(error){const duplicate=error.code==="23505"||String(error.message||"").includes("profiles_verified_phone_unique");if(status)status.textContent=error.status===429?"Too many verification attempts. Please wait and try again.":duplicate?"This verified phone number is already linked to another Bazarika account. Use a different number or contact support if you believe this is a mistake.":"Verification failed. Check the code or request a new one.";return}
   const {data,error:userError}=await db.auth.getUser();
   if(userError||!data?.user){if(status)status.textContent="Verification succeeded but account refresh failed. Sign in again to confirm the updated number.";return}
   user=data.user;
