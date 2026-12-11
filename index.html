@@ -243,7 +243,41 @@ async function previewShopNovaCoupon(){
 }
 let appliedShopNovaCoupon='';
 function updateCheckoutTotal(discount=0){const total=cart.reduce((a,x)=>a+x.price*x.qty,0);const el=document.getElementById('checkoutTotal');if(el)el.textContent=money(Math.max(0,total-discount));}
-function checkout(){if(!cart.length)return;for(const line of cart){const p=products.find(x=>String(x.id)===String(line.id));if(!p||Number(p.stock??p.stock_quantity??0)<line.qty){alert("Some cart items are no longer available in the requested quantity. Please update your cart.");openCart();return}line.price=Number(p.price);line.name=p.name;}saveCart();appliedShopNovaCoupon='';if(!user){closeModal();openAuth();return}let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<h2>Checkout</h2><div class="muted">Delivery and payment details</div><div class="field"><label>Full name</label><input id="coName" placeholder="Your name"></div><div class="field"><label>Phone number</label><input id="coPhone" placeholder="01XXXXXXXXX"></div><div class="field"><label>Delivery address</label><textarea id="coAddress" rows="2" placeholder="House, road, street"></textarea></div><div class="row"><div class="field" style="flex:1"><label>Area / Thana</label><input id="coArea" placeholder="e.g. Mirpur"></div><div class="field" style="flex:1"><label>City / District</label><input id="coCity" placeholder="e.g. Dhaka"></div></div><div class="field"><label>Delivery instructions / order note (optional)</label><textarea id="coNote" rows="2" maxlength="1000" placeholder="Landmark, preferred delivery instructions, etc."></textarea></div><div class="field"><label>Payment method</label><select id="coPay"><option value="cod">Cash on Delivery</option></select></div><div class="field"><label>Discount coupon</label><div class="row"><input id="couponInput" placeholder="Enter coupon code" style="flex:1"><button class="navbtn" onclick="previewShopNovaCoupon()">Apply</button></div><small id="couponMsg" class="muted"></small></div><h3>Subtotal after discount: <span id="checkoutTotal">${money(total)}</span></h3><div class="notice">Delivery charge is calculated from your area and any free-delivery offer. The final charge is shown in your order confirmation. Cash on Delivery only.</div><button class="primary" style="width:100%" onclick="placeOrder()">Place order</button><div id="orderMsg"></div>`)}
+
+let checkoutSavedAddresses=[],checkoutAddressId="";
+async function checkout(){
+ if(!cart.length)return;
+ for(const line of cart){const p=products.find(x=>String(x.id)===String(line.id));if(!p||Number(p.stock??p.stock_quantity??0)<line.qty){alert("Some cart items are no longer available in the requested quantity. Please update your cart.");openCart();return}line.price=Number(p.price);line.name=p.name;}
+ saveCart();appliedShopNovaCoupon='';
+ if(!user){closeModal();openAuth();return}
+ let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
+ const {data:addresses,error}=await db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false});
+ if(error){alert("Saved addresses could not be loaded: "+error.message);return}
+ checkoutSavedAddresses=addresses||[];
+ checkoutAddressId=checkoutSavedAddresses[0]?.id||"";
+ const options=checkoutSavedAddresses.map(a=>'<option value="'+escapeHTML(a.id)+'" '+(a.id===checkoutAddressId?'selected':'')+'>'+escapeHTML(a.recipient_name+' — '+a.address_line+', '+[a.area,a.city].filter(Boolean).join(', ')+(a.is_default?' (Default)':''))+'</option>').join("");
+ modal(`<h2>Checkout</h2><div class="muted">Delivery and payment details</div>
+ ${checkoutSavedAddresses.length?`<div class="field"><label>Choose a saved address</label><select id="coSavedAddress" onchange="selectCheckoutAddress(this.value)"><option value="">＋ Enter a new address</option>${options}</select></div>`:'<div class="notice">No saved address yet. Your address will be saved for future orders.</div>'}
+ <div class="field"><label>Full name</label><input id="coName" placeholder="Your name"></div>
+ <div class="field"><label>Phone number</label><input id="coPhone" placeholder="01XXXXXXXXX"></div>
+ <div class="field"><label>Delivery address</label><textarea id="coAddress" rows="2" placeholder="House, road, street"></textarea></div>
+ <div class="row"><div class="field" style="flex:1"><label>Area / Thana</label><input id="coArea" placeholder="e.g. Mirpur"></div><div class="field" style="flex:1"><label>City / District</label><input id="coCity" placeholder="e.g. Dhaka"></div></div>
+ <div class="field"><label>Delivery instructions / order note (optional)</label><textarea id="coNote" rows="2" maxlength="1000" placeholder="Landmark, preferred delivery instructions, etc."></textarea></div>
+ <div class="field"><label>Payment method</label><select id="coPay"><option value="cod">Cash on Delivery</option></select></div>
+ <div class="field"><label>Discount coupon</label><div class="row"><input id="couponInput" placeholder="Enter coupon code" style="flex:1"><button class="navbtn" onclick="previewShopNovaCoupon()">Apply</button></div><small id="couponMsg" class="muted"></small></div>
+ <h3>Subtotal after discount: <span id="checkoutTotal">${money(total)}</span></h3>
+ <div class="notice">Delivery charge is calculated from your area and any free-delivery offer. The final charge is shown in your order confirmation. Cash on Delivery only.</div>
+ <button class="primary" style="width:100%" onclick="placeOrder()">Place order</button><div id="orderMsg"></div>`);
+ if(checkoutAddressId)selectCheckoutAddress(checkoutAddressId);
+}
+function selectCheckoutAddress(id){
+ checkoutAddressId=id||"";
+ const a=checkoutSavedAddresses.find(x=>String(x.id)===String(id));
+ for(const [field,value] of [["coName",a?.recipient_name],["coPhone",a?.phone],["coAddress",a?.address_line],["coArea",a?.area],["coCity",a?.city]]){
+  const el=document.getElementById(field);if(el)el.value=value||"";
+ }
+}
+
 async function placeOrder(){
  const name=document.getElementById("coName")?.value.trim()||"",phone=document.getElementById("coPhone")?.value.trim()||"",address=document.getElementById("coAddress")?.value.trim()||"",area=document.getElementById("coArea")?.value.trim()||"",city=document.getElementById("coCity")?.value.trim()||"",method=document.getElementById("coPay")?.value,note=document.getElementById("coNote")?.value.trim()||"";
  if(!name||!phone||!address||!area||!city){alert("Please complete name, phone, address, area and city/district.");return}
@@ -252,12 +286,19 @@ async function placeOrder(){
  if(!db||!user){alert("Please sign in first.");return}
  const button=document.querySelector("#modalContent button.primary");if(button){button.disabled=true;button.textContent="Submitting order…"}
  try{
-  const {data:addr,error:addressError}=await db.from("addresses").insert({user_id:user.id,recipient_name:name,phone,address_line:address,area,city,country:"Bangladesh",is_default:false}).select("id").single();
-  if(addressError)throw new Error("Address could not be saved: "+addressError.message);
+  let addrId=checkoutAddressId;
+  if(addrId){
+   const saved=checkoutSavedAddresses.find(a=>String(a.id)===String(addrId));
+   if(!saved||saved.recipient_name!==name||saved.phone!==phone||saved.address_line!==address||saved.area!==area||saved.city!==city)throw new Error("Selected saved address details changed. Please choose the address again or enter a new one.");
+  }else{
+   const {data:addr,error:addressError}=await db.from("addresses").insert({user_id:user.id,recipient_name:name,phone,address_line:address,area,city,country:"Bangladesh",is_default:checkoutSavedAddresses.length===0}).select("id").single();
+   if(addressError)throw new Error("Address could not be saved: "+addressError.message);
+   addrId=addr.id;
+  }
   const cartRows=cart.map(x=>({user_id:user.id,product_id:x.id,quantity:x.qty}));
   const {error:cartError}=await db.from("cart_items").upsert(cartRows,{onConflict:"user_id,product_id"});
   if(cartError)throw new Error("Cart could not be saved: "+cartError.message);
-  const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addr.id,p_customer_note:note||null,p_coupon_code:appliedShopNovaCoupon||null});
+  const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addrId,p_customer_note:note||null,p_coupon_code:appliedShopNovaCoupon||null});
   if(error)throw new Error("Order failed: "+error.message);
   cart=[];saveCart();appliedShopNovaCoupon='';
   const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
