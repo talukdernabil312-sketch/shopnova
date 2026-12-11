@@ -290,11 +290,19 @@ async function auth(mode){
   const r=mode==="signup"
    ?await db.auth.signUp({email,password,options:{data:{full_name:name}}})
    :await db.auth.signInWithPassword({email,password});
-  if(r.error){msg.textContent=r.error.message;return}
+  if(r.error){
+   const status=Number(r.error.status||0),code=String(r.error.code||"");
+   if(status===429||code.includes("rate_limit"))msg.textContent="Too many attempts. Please wait a few minutes before trying again.";
+   else if(mode==="signin")msg.textContent="Sign-in failed. Check your email and password, then try again.";
+   else if(code.includes("weak_password"))msg.textContent="Choose a stronger password with at least 10 characters.";
+   else msg.textContent="Account could not be created. Check your details and try again.";
+   return;
+  }
   if(mode==="signup"){
    msg.textContent="Account created. Please check your email to verify your address before signing in.";
   }else{
    const factors=await db.auth.mfa.listFactors();
+   if(factors.error){await db.auth.signOut({scope:"local"});pendingBazarikaMfaUser=null;msg.textContent="Additional security verification is temporarily unavailable. Please try signing in again shortly.";return}
    const verified=(factors.data?.totp||[]).filter(x=>x.status==="verified");
    if(verified.length){
     pendingBazarikaMfaUser=r.data.user;
