@@ -134,9 +134,10 @@ function init(){
     user=data?.session?.user||null;
     refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts();if(user)recordBazarikaDeviceSession();
    }).catch(error=>console.error("Bazarika auth startup:",error));
-   db.auth.onAuthStateChange((_e,s)=>{
+   db.auth.onAuthStateChange((event,s)=>{
     user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();
     if(user){loadWishlistIds();recordBazarikaDeviceSession();}
+    if(event==='PASSWORD_RECOVERY')openPasswordUpdate();
    });
   }catch(error){
    console.error("Bazarika auth initialization:",error);
@@ -246,7 +247,29 @@ function openAuth(){
  <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
  <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="At least 8 characters" minlength="8"></div>
  <div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div>
+ <button class="navbtn" style="margin-top:10px" onclick="openPasswordRecovery()">Forgot password?</button>
  <div id="authMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>`);
+}
+async function openPasswordRecovery(){
+ const email=document.getElementById('authEmail')?.value.trim()||'';
+ modal('<h2>Reset your password</h2><p class="muted">Enter your account email to request a secure reset link.</p><div class="field"><label>Email address</label><input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" value="'+escapeHTML(email)+'" placeholder="you@example.com"></div><button class="primary" onclick="sendPasswordRecovery()">Send reset link</button><div id="recoveryMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>');
+}
+async function sendPasswordRecovery(){
+ const email=document.getElementById('recoveryEmail')?.value.trim()||'';const msg=document.getElementById('recoveryMsg');
+ if(!db){msg.textContent='Account service unavailable. Please refresh.';return}
+ if(!/^\S+@\S+\.\S+$/.test(email)){msg.textContent='Enter a valid email address.';return}
+ msg.textContent='Sending recovery email…';const button=document.querySelector('#modal .primary');if(button)button.disabled=true;
+ try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){msg.textContent='Could not send reset email. Please try later.';return}msg.textContent='If this email is registered, a reset link will arrive shortly. Check inbox and spam.'}
+ catch(e){msg.textContent='Could not send reset email. Please try later.'}finally{if(button)button.disabled=false}
+}
+function openPasswordUpdate(){
+ modal('<h2>Create a new password</h2><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" onclick="saveRecoveredPassword()">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
+}
+async function saveRecoveredPassword(){
+ const p=document.getElementById('newAccountPassword')?.value||'',q=document.getElementById('confirmAccountPassword')?.value||'',m=document.getElementById('passwordUpdateMsg');
+ if(p.length<10){m.textContent='Use at least 10 characters.';return}if(p!==q){m.textContent='Passwords do not match.';return}
+ const b=document.querySelector('#modal .primary');if(b)b.disabled=true;
+ try{const {error}=await db.auth.updateUser({password:p});if(error){m.textContent='Could not update password. Request a new reset link.';return}m.textContent='Password updated successfully.';setTimeout(closeModal,1200)}catch(e){m.textContent='Could not update password. Please try again.'}finally{if(b)b.disabled=false}
 }
 async function auth(mode){
  const email=document.getElementById("authEmail").value.trim();
