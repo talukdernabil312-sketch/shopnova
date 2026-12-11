@@ -1555,13 +1555,22 @@ async function adminTab(which,existing){
   return;
  }
 
+
  if(which==='customerDisputes'){
-  body.innerHTML='<h3>Customer delivery disputes</h3><p class="muted">Review customer reports against seller proof, courier tracking and support evidence. Releasing payout marks the dispute as admin-resolved; keeping the hold blocks the disputed order amount from seller payout.</p><button class="navbtn" onclick="adminTab(\'customerDisputes\')">Refresh disputes</button><div id="customerDeliveryDisputeRows">Loading…</div>';
+  body.innerHTML='<h3>Customer delivery disputes</h3><p class="muted">Review customer reports against seller proof, courier tracking and support evidence. Every customer/admin action is retained with the actor identity. Releasing payout marks the dispute as admin-resolved; keeping the hold blocks the disputed order amount from seller payout.</p><button class="navbtn" onclick="adminTab(\'customerDisputes\')">Refresh disputes</button><div id="customerDeliveryDisputeRows">Loading…</div>';
   const host=document.getElementById('customerDeliveryDisputeRows');
   const {data:rows,error}=await db.from('orders').select('id,order_number,user_id,customer_delivery_dispute_reason,customer_delivery_disputed_at,payment_status,total_amount,order_items(product_name,seller_id)').eq('customer_delivery_status','disputed').order('customer_delivery_disputed_at',{ascending:true}).limit(200);
   if(!host)return;
   if(error){host.innerHTML='<div class="notice danger">Delivery disputes could not be loaded: '+escapeHTML(error.message)+'</div>';return}
-  host.innerHTML=(rows||[]).map(o=>'<div class="panel"><div class="row"><b>Order '+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</b><span class="badge">Disputed</span></div><p class="muted">Customer: '+escapeHTML(String(o.user_id).slice(0,8))+' · Submitted: '+(o.customer_delivery_disputed_at?new Date(o.customer_delivery_disputed_at).toLocaleString():'—')+' · Payment: '+escapeHTML(o.payment_status)+'</p><div class="notice danger">'+escapeHTML(o.customer_delivery_dispute_reason||'No reason provided')+'</div><p class="muted">Items: '+(o.order_items||[]).map(i=>escapeHTML(i.product_name||'Item')+' · Seller '+escapeHTML(String(i.seller_id||'').slice(0,8))).join(' | ')+'</p><button class="primary" onclick="adminResolveCustomerDeliveryDispute(&quot;'+o.id+'&quot;,&quot;release_payout&quot;)">Resolve for seller · Release payout</button> <button class="navbtn" onclick="adminResolveCustomerDeliveryDispute(&quot;'+o.id+'&quot;,&quot;keep_hold&quot;)">Keep payout on hold</button></div>').join('')||'<div class="empty">No customer delivery disputes are waiting.</div>';
+  const ids=(rows||[]).map(o=>o.id);
+  const {data:events,eventError}=ids.length?await db.from('shopnova_customer_delivery_events').select('order_id,event_type,actor_user_id,note,created_at').in('order_id',ids).order('created_at',{ascending:false}):{data:[],error:null};
+  const grouped={};
+  for(const ev of (events||[])){(grouped[ev.order_id]||(grouped[ev.order_id]=[])).push(ev)}
+  host.innerHTML=(rows||[]).map(o=>{
+   const history=(grouped[o.id]||[]).map(ev=>'<li><b>'+escapeHTML(ev.event_type.replaceAll('_',' '))+'</b> · '+(ev.created_at?new Date(ev.created_at).toLocaleString():'—')+' · Actor '+escapeHTML(String(ev.actor_user_id||'system').slice(0,12))+(ev.note?'<p>'+escapeHTML(ev.note)+'</p>':'')+'</li>').join('');
+   return '<div class="panel"><div class="row"><b>Order '+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</b><span class="badge">Disputed</span></div><p class="muted">Customer: '+escapeHTML(String(o.user_id).slice(0,8))+' · Submitted: '+(o.customer_delivery_disputed_at?new Date(o.customer_delivery_disputed_at).toLocaleString():'—')+' · Payment: '+escapeHTML(o.payment_status)+'</p><div class="notice danger">'+escapeHTML(o.customer_delivery_dispute_reason||'No reason provided')+'</div><p class="muted">Items: '+(o.order_items||[]).map(i=>escapeHTML(i.product_name||'Item')+' · Seller '+escapeHTML(String(i.seller_id||'').slice(0,8))).join(' | ')+'</p><details><summary>Delivery audit history</summary><ol>'+(history||'<li>No recorded events</li>')+'</ol></details><button class="primary" onclick="adminResolveCustomerDeliveryDispute(&quot;'+o.id+'&quot;,&quot;release_payout&quot;)">Resolve for seller · Release payout</button> <button class="navbtn" onclick="adminResolveCustomerDeliveryDispute(&quot;'+o.id+'&quot;,&quot;keep_hold&quot;)">Keep payout on hold</button></div>';
+  }).join('')||'<div class="empty">No customer delivery disputes are waiting.</div>';
+  if(eventError)host.insertAdjacentHTML('afterbegin','<div class="notice danger">Audit history could not be loaded: '+escapeHTML(eventError.message)+'</div>');
   return;
  }
  if(which==='deliveryProofs'){
