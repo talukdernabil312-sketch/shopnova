@@ -621,16 +621,27 @@ async function manageBazarikaMfa(){
  if(error){alert("Two-step verification settings are unavailable.");return}
  const factors=(data?.totp||[]).filter(x=>x.status==="verified");
  const pending=(data?.totp||[]).filter(x=>x.status==="unverified");
- if(pending.length){for(const factor of pending)await db.auth.mfa.unenroll({factorId:factor.id})}
- const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div><button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factor.id+'\')">Verify & remove this factor</button></div>').join("");
- modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length?'Keep authenticators on separate devices so you have a backup if one is lost.':'Add an authenticator app to protect your account.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" onclick="startBazarikaBackupMfaEnrollment()">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
+ for(const factor of pending){try{await db.auth.mfa.unenroll({factorId:factor.id})}catch(_){}}
+ const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div>'+(factors.length>1?'<button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factor.id+'\')">Verify & remove this factor</button>':'<div class="muted">Keep at least one verified authenticator on your account.</div>')+'</div>').join("");
+ modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length>1?'Keep authenticators on separate devices. One verified factor must remain active at all times.':factors.length===1?'Add a second authenticator on a different device before removing or replacing this one.':'Add an authenticator app to protect your account. Save a second authenticator separately as your backup.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" onclick="startBazarikaBackupMfaEnrollment()">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
 }
 async function startBazarikaBackupMfaEnrollment(){
  if(!user||!db){alert("Please sign in again.");return}
- const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"Bazarika backup authenticator"});
- if(enrolled.error){alert("Could not start authenticator setup. Please try again.");return}
- const d=enrolled.data;window.bazarikaPendingFactorId=d.id;
- modal('<h2>Set up backup authenticator</h2><p class="muted">Use a different device or authenticator app from your primary one. Keep this secret private.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret:</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaMfaEnrollment()">Verify & save authenticator</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
+ const {data:existing,error:listError}=await db.auth.mfa.listFactors();
+ if(listError){alert("Could not check existing authenticators. Please try again.");return}
+ const verified=(existing?.totp||[]).filter(x=>x.status==="verified");
+ if(verified.length>=10){alert("The maximum number of authenticator factors has been reached.");return}
+ const proposed=prompt("Give this authenticator a name (for example: Primary phone or Backup phone):",verified.length?"Backup authenticator":"Primary authenticator");
+ if(proposed===null)return;
+ const friendlyName=proposed.trim().slice(0,64);
+ if(!friendlyName){alert("Enter a name for this authenticator.");return}
+ if(verified.some(x=>(x.friendly_name||"").toLowerCase()===friendlyName.toLowerCase())){alert("An authenticator with this name already exists. Choose a different name.");return}
+ try{
+  const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName});
+  if(enrolled.error){alert("Could not start authenticator setup. Please try again.");return}
+  const d=enrolled.data;window.bazarikaPendingFactorId=d.id;
+  modal('<h2>Set up '+escapeHTML(friendlyName)+'</h2><p class="muted">For a backup, use a different device from your primary authenticator. Keep this secret private and do not share it with anyone.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret (shown only during setup):</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaMfaEnrollment()">Verify & save authenticator</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
+ }catch(_){alert("Could not start authenticator setup. Please try again.")}
 }
 async function verifyBazarikaMfaEnrollment(){
  const code=(document.getElementById("bazarikaMfaEnrollCode")?.value||"").replace(/\D/g,"");
@@ -643,15 +654,28 @@ async function verifyBazarikaMfaEnrollment(){
  window.bazarikaPendingFactorId=null;toast("Authenticator verified and added");closeModal();
 }
 async function startBazarikaMfaRecheck(factorId){
- const code=prompt("Enter your current 6-digit authenticator code to continue:");
+ if(!user||!db)return;
+ const {data,error}=await db.auth.mfa.listFactors();
+ if(error){alert("Could not check your authenticators. Please try again.");return}
+ const verified=(data?.totp||[]).filter(x=>x.status==="verified");
+ if(verified.length<=1){alert("For account safety, the last verified authenticator cannot be removed. Add and verify a backup authenticator first.");return}
+ if(!verified.some(x=>x.id===factorId)){alert("That authenticator is no longer available. Refresh the security settings.");return}
+ const code=prompt("Enter the 6-digit code from the authenticator you want to remove. This confirms fresh MFA verification:");
  if(!code)return;
- const challenge=await db.auth.mfa.challenge({factorId});
- if(challenge.error){alert("Verification could not start.");return}
- const result=await db.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:String(code).replace(/\D/g,"")});
- if(result.error){alert("Authenticator code incorrect.");return}
- const removed=await db.auth.mfa.unenroll({factorId});
- if(removed.error){alert("Could not remove authenticator.");return}
- toast("Two-step verification disabled");closeModal();
+ const normalized=String(code).replace(/\D/g,"");
+ if(normalized.length!==6){alert("Enter a valid 6-digit authenticator code.");return}
+ try{
+  const challenge=await db.auth.mfa.challenge({factorId});
+  if(challenge.error){alert("Verification could not start.");return}
+  const result=await db.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:normalized});
+  if(result.error){alert("Authenticator code incorrect. Nothing was removed.");return}
+  const check=await db.auth.mfa.listFactors();
+  const stillVerified=(check.data?.totp||[]).filter(x=>x.status==="verified");
+  if(check.error||stillVerified.length<=1||!stillVerified.some(x=>x.id===factorId)){alert("Safety check failed. The authenticator was not removed.");return}
+  const removed=await db.auth.mfa.unenroll({factorId});
+  if(removed.error){alert("Could not remove authenticator.");return}
+  toast("Authenticator removed. Your other verified factor remains active.");await manageBazarikaMfa();
+ }catch(_){alert("Authenticator removal could not be completed. Please try again.")}
 }
 function openBazarikaPasswordChange(){
  modal('<h2>Change password</h2><div class="field"><label>Current password</label><input id="currentAccountPassword" type="password" autocomplete="current-password" maxlength="128"></div><div class="field"><label>New password</label><input id="nextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmNextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" onclick="saveBazarikaPasswordChange()">Verify & change password</button><div id="changePasswordMsg" class="muted" role="status" aria-live="polite"></div>');
