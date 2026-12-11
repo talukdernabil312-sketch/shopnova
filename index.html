@@ -350,7 +350,21 @@ async function markAllNotificationsRead(){
  if(error){alert("Could not update notifications: "+error.message);return}
  await refreshNotificationCount();openNotifications();
 }
-function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to Bazarika":"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
+function isBazarikaEmailVerified(account=user){return !!(account?.email_confirmed_at||account?.confirmed_at)}
+function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?(isBazarikaEmailVerified()?"Signed in · Email verified":"Signed in · Email not verified"):"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
+async function resendBazarikaEmailVerification(){
+ const msg=document.getElementById("emailVerifyMessage");
+ if(!db||!user?.email){if(msg)msg.textContent="Please sign in again before requesting verification.";return}
+ if(isBazarikaEmailVerified()){if(msg)msg.textContent="Your email is already verified.";return}
+ const button=document.getElementById("resendEmailVerifyBtn");if(button)button.disabled=true;
+ if(msg)msg.textContent="Sending verification email…";
+ try{
+  const {error}=await db.auth.resend({type:"signup",email:user.email});
+  if(error){if(msg)msg.textContent="Could not send verification email. Please wait and try again.";return}
+  if(msg)msg.textContent="If this address can receive a verification link, an email has been sent. Check your inbox and spam folder.";
+ }catch(_){if(msg)msg.textContent="Could not send verification email. Please try again later."}
+ finally{if(button)button.disabled=false}
+}
 async function openCustomerAccount(){
  if(!user){openAuth();return}
  const [{data:profile,error:profileError},{data:addresses,error:addressError}]=await Promise.all([
@@ -360,6 +374,7 @@ async function openCustomerAccount(){
  if(profileError||addressError){alert("Account details could not be loaded: "+(profileError||addressError).message);return}
  const p=profile||{};
  modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your Bazarika account.</p>
+ <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" onclick="resendBazarikaEmailVerification()">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
  <div class="field"><label>Full name</label><input id="profileFullName" maxlength="120" value="${escapeHTML(p.full_name||"")}" placeholder="Your full name"></div>
  <div class="field"><label>Phone number</label><input id="profilePhone" maxlength="20" value="${escapeHTML(p.phone||"")}" placeholder="01XXXXXXXXX"></div>
  <div class="muted" id="phoneVerifyStatus" style="margin:6px 0 10px">${p.phone_verified_at?"Verified phone number":"Phone number not verified"}</div>
