@@ -392,7 +392,7 @@ async function placeOrder(){
   const cartRows=cart.map(x=>({user_id:user.id,product_id:x.id,quantity:x.qty}));
   const {error:cartError}=await db.from("cart_items").upsert(cartRows,{onConflict:"user_id,product_id"});
   if(cartError)throw new Error("Cart could not be saved: "+cartError.message);
-  const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addrId,p_customer_note:note||null,p_coupon_code:appliedShopNovaCoupon||null});
+  const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addrId,p_customer_note:note||null,p_coupon_code:appliedShopNovaCoupon||null,p_payment_method:method==="cod"?"cash_on_delivery":method});
   if(error)throw new Error("Order failed: "+error.message);
   if(method==="moneybag"||method==="sslcommerz"){
    const functionName=method==="moneybag"?"shopnova-moneybag-payment":"shopnova-payment";
