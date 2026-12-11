@@ -406,7 +406,9 @@ async function placeOrder(){
    const functionName=method==="moneybag"?"shopnova-moneybag-payment":"shopnova-payment";
    const {data:paymentData,error:paymentError}=await db.functions.invoke(functionName,{body:{order_id:order.order_id}});
    if(paymentError||!paymentData?.payment_url){
-    cart=[];saveCart();appliedShopNovaCoupon='';
+    // Keep the customer cart intact when hosted payment initiation fails.
+    // The order remains pending; payment can be retried from My Orders.
+    appliedShopNovaCoupon='';
     const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
     modal('<div class="notice danger"><h2>Order created — payment pending</h2><p>Your order <b>'+escapeHTML(orderNo)+'</b> was saved, but the online payment page could not be opened.</p><p>'+escapeHTML(paymentData?.error||paymentError?.message||"Please try again from My Orders.")+'</p><p>Your order is still unpaid. Do not place the same order again.</p></div><button class="primary" onclick="customerOrders()">Open My Orders</button>');
     return;
