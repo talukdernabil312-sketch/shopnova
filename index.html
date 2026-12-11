@@ -112,7 +112,7 @@ async function markAllNotificationsRead(){
  if(error){alert("Could not update notifications: "+error.message);return}
  await refreshNotificationCount();openNotifications();
 }
-async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?`Signed in as ${user.email}`:"Sign in to view your orders and manage your profile."}
+async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile."}
 
 async function createShopNovaDeliveryZone(){
  const zone_name=(document.getElementById("zoneName")?.value||"").trim(),city=(document.getElementById("zoneCity")?.value||"").trim(),area=(document.getElementById("zoneArea")?.value||"").trim(),delivery_fee=Number(document.getElementById("zoneFee")?.value),freeRaw=document.getElementById("zoneFree")?.value,free_delivery_minimum=freeRaw===""?null:Number(freeRaw);
