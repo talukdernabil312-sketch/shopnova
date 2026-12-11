@@ -68,7 +68,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <header class="header"><div class="wrap nav">
  <div class="logo">Shop<span>Nova</span></div>
  <div class="search" role="search"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" aria-label="Search products" placeholder="Search products, brands and more..." oninput="renderProducts()"></div>
- <button class="navbtn" onclick="openNotifications()">♧ Alerts <span id="notificationCount">0</span></button>
+ <button class="navbtn" onclick="openNotifications()" aria-label="Open ShopNova notifications">♧ Alerts <span id="notificationCount" aria-live="polite">0</span></button>
  <button class="navbtn" onclick="openWishlist()">♡ Wishlist</button>
  <button class="navbtn" onclick="openAuth()">Account</button>
  <button class="navbtn" onclick="openCart()">Cart <span id="cartCount">0</span></button>
@@ -221,12 +221,24 @@ async function refreshNotificationCount(){
  if(error){console.warn("Notification count:",error.message);return}
  el.textContent=String(count||0);
 }
+function notificationTypeLabel(type){
+ const labels={
+  order:"Order update",
+  seller:"Seller application",
+  seller_order:"New seller order",
+  fulfillment:"Fulfillment update",
+  payout:"Payout update",
+  seller_application:"Seller application",
+  payout_review:"Payout review"
+ };
+ return labels[type]||"ShopNova update";
+}
 async function openNotifications(){
  if(!user){openAuth();return}
  const {data,error}=await db.from("shopnova_notifications").select("id,title,message,notification_type,is_read,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
  if(error){alert("Notifications could not be loaded: "+error.message);return}
  const rows=data||[];
- modal('<div class="row" style="justify-content:space-between;align-items:center"><h2>Notifications</h2><button class="navbtn" onclick="markAllNotificationsRead()">Mark all read</button></div>'+(rows.length?rows.map(n=>'<div class="panel" style="margin:10px 0;'+(n.is_read?'opacity:.7':'border-left:4px solid var(--brand)')+'"><div class="row" style="justify-content:space-between"><b>'+escapeHTML(n.title)+'</b><small class="muted">'+new Date(n.created_at).toLocaleString()+'</small></div><p>'+escapeHTML(n.message)+'</p>'+(n.is_read?'':'<button class="navbtn" onclick="markNotificationRead(\''+n.id+'\')">Mark read</button>')+'</div>').join(''):'<div class="empty">You have no notifications yet.</div>'));
+ modal('<div class="row" style="justify-content:space-between;align-items:center"><h2>Notifications</h2><button class="navbtn" onclick="markAllNotificationsRead()">Mark all read</button></div>'+(rows.length?rows.map(n=>'<div class="panel" style="margin:10px 0;'+(n.is_read?'opacity:.7':'border-left:4px solid var(--brand)')+'"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>'+escapeHTML(n.title)+'</b> <span class="tag">'+escapeHTML(notificationTypeLabel(n.notification_type))+'</span></div><small class="muted">'+new Date(n.created_at).toLocaleString()+'</small></div><p>'+escapeHTML(n.message)+'</p>'+(n.is_read?'':'<button class="navbtn" onclick="markNotificationRead(\''+n.id+'\')">Mark read</button>')+'</div>').join(''):'<div class="empty">You have no notifications yet.</div>'));
 }
 async function markNotificationRead(id){
  const {error}=await db.from("shopnova_notifications").update({is_read:true}).eq("id",id).eq("user_id",user.id);
