@@ -943,7 +943,7 @@ async function renderAdmin(){let el=document.getElementById("adminContent");if(!
 async function adminTab(which,existing){
  let body=document.getElementById('adminTabBody');
  if(which==='audit'){
-  body.innerHTML='<h3>Staff Action Audit Log</h3><p class="muted">Owner-only history of staff role assignments, staff moderation and support actions, and account deletion reviews. Sensitive message contents, customer contact details, and private identity documents are not displayed.</p><button class="navbtn" onclick="adminTab(\'audit\')">Refresh log</button><div id="staffAuditRows">Loading audit records…</div>';
+  body.innerHTML='<h3>Owner & Staff Activity Audit Log</h3><p class="muted">Owner-only history of staff role assignments, staff moderation and support actions, and account deletion reviews. Sensitive message contents, customer contact details, and private identity documents are not displayed.</p><button class="navbtn" onclick="adminTab(\'audit\')">Refresh log</button><div id="staffAuditRows">Loading audit records…</div>';
   const host=document.getElementById('staffAuditRows');
   const {data,error}=await db.rpc('bazarika_owner_staff_action_audit',{p_limit:150});
   if(!host)return;
