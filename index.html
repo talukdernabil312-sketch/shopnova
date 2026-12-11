@@ -1055,12 +1055,17 @@ async function adminTab(which,existing){
   return;
  }
  if(which==='security'){
-  body.innerHTML='<h3>Security & Fraud Monitor</h3><p class="muted">Aggregate account and seller verification signals. This view does not expose passwords, tokens, or identity document contents.</p><div id="securityMetrics" class="adminstats">Loading security summary…</div><button class="navbtn" onclick="adminTab(\'security\')">Refresh summary</button><button class="navbtn" onclick="loadSellerKycAdmin()">Review seller identity documents</button><div id="sellerKycReview" style="margin-top:14px"></div>';
-  const {data,error}=await db.rpc('bazarika_admin_security_summary');
+  body.innerHTML='<h3>Security & Fraud Monitor</h3><p class="muted">Owner-only review of account and seller-verification signals. Identity documents, passwords and tokens are not exposed in this queue.</p><div id="securityMetrics" class="adminstats">Loading security summary…</div><button class="navbtn" onclick="adminTab(\'security\')">Refresh summary</button><button class="navbtn" onclick="loadSellerKycAdmin()">Review seller identity documents</button><div id="sellerKycReview" style="margin-top:14px"></div><h3 style="margin-top:22px">Possible identity reuse · Manual review</h3><p class="muted">Accounts sharing the same last four NID digits are listed as review leads only. This partial match is not proof of duplicate identity or fraud. Compare original evidence before taking action.</p><div id="identityReuseQueue">Loading review leads…</div>';
+  const [{data,error},{data:reuse,error:reuseError}]=await Promise.all([db.rpc('bazarika_admin_security_summary'),db.rpc('bazarika_owner_identity_review_queue',{p_limit:50})]);
   const host=document.getElementById('securityMetrics');if(!host)return;
-  if(error){host.textContent='Security summary unavailable: '+error.message;return}
-  const labels={audit_events_24h:'Audit events · 24h',sign_ins_24h:'Successful sign-ins · 24h',new_accounts_7d:'New accounts · 7d',seller_kyc_pending:'Seller KYC awaiting review',seller_kyc_rejected:'Rejected seller KYC'};
-  host.innerHTML=(data||[]).map(x=>'<div class="stat"><span class="muted">'+escapeHTML(labels[x.metric]||x.metric)+'</span><b>'+Number(x.metric_count||0).toLocaleString()+'</b></div>').join('')||'<div class="empty">No security metrics available.</div>';
+  if(error){host.textContent='Security summary unavailable.';}else{
+   const labels={audit_events_24h:'Audit events · 24h',sign_ins_24h:'Successful sign-ins · 24h',new_accounts_7d:'New accounts · 7d',seller_kyc_pending:'Seller KYC awaiting review',seller_kyc_rejected:'Rejected seller KYC'};
+   host.innerHTML=(data||[]).map(x=>'<div class="stat"><span class="muted">'+escapeHTML(labels[x.metric]||x.metric)+'</span><b>'+Number(x.metric_count||0).toLocaleString()+'</b></div>').join('')||'<div class="empty">No security metrics available.</div>';
+  }
+  const queue=document.getElementById('identityReuseQueue');if(!queue)return;
+  if(reuseError){queue.innerHTML='<div class="notice danger">Identity review queue unavailable. Owner access is required.</div>';return}
+  const rows=Array.isArray(reuse)?reuse:[];
+  queue.innerHTML=rows.length?rows.map(x=>'<article class="panel"><b>'+escapeHTML(x.legal_name||'Name not supplied')+'</b><div class="muted">User: '+escapeHTML(x.user_id)+' · KYC: '+escapeHTML(x.kyc_status||'unknown')+' · Seller: '+escapeHTML(x.seller_status||'No seller application')+'</div><div class="muted">Buyer profile: '+(x.has_buyer_profile?'Yes':'No')+' · Submitted: '+(x.submitted_at?new Date(x.submitted_at).toLocaleString():'—')+'</div><div class="notice">Review signal: same last four NID digits as another account. Verify documents manually; do not auto-reject.</div></article>').join(''):'<div class="empty">No shared NID-suffix review leads found.</div>';
   return;
  }
  if(which==='coupons'){
