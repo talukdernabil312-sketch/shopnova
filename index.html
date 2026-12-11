@@ -514,20 +514,24 @@ async function saveShopNovaShipment(orderId){
  const {error}=await db.from('shopnova_shipments').upsert(changes,{onConflict:'order_id'});if(error){alert('Shipment save failed: '+error.message);return}toast('Tracking saved');await adminTab('tracking');
 }
 async function reviewReturnRequest(id,status){
- let changes={status,updated_at:new Date().toISOString()};
+ let amount=null,reference=null;
  if(status==='refunded'){
-  const amount=Number(prompt("Enter the amount actually refunded (BDT):",""));
+  amount=Number(prompt("Enter the amount actually refunded (BDT):",""));
   if(!Number.isFinite(amount)||amount<=0){alert("Enter a valid refund amount.");return}
-  const reference=prompt("Enter manual refund transaction/reference number:","");
+  reference=prompt("Enter manual refund transaction/reference number:","");
   if(!reference||!reference.trim()){alert("Refund reference is required.");return}
   if(!confirm("Confirm that you have already sent BDT "+amount.toFixed(2)+" to the customer? This only records the manual refund."))return;
-  changes.refund_amount=amount;changes.refund_reference=reference.trim();
  }
- const {error}=await db.from("shopnova_return_requests").update(changes).eq("id",id);
+ const {data,error}=await db.rpc("shopnova_admin_review_return_request",{
+  p_request_id:id,p_new_status:status,p_refund_amount:amount,
+  p_refund_reference:reference,p_admin_note:null
+ });
  if(error){alert("Return request update failed: "+error.message);return}
+ if(!data?.success){alert("Return request could not be updated.");return}
  toast(status==='refunded'?"Manual refund recorded":("Return request "+status));
  await adminTab("returns");
 }
+
 function filterAdminSellers(){const q=(document.getElementById('adminSellerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminSellerRows tr').forEach(r=>r.style.display=r.dataset.search.includes(q)?'':'none')}
 function filterAdminCustomers(){const q=(document.getElementById('adminCustomerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminCustomerRows tr').forEach(r=>r.style.display=r.dataset.search.includes(q)?'':'none')}
 function filterAdminProducts(){const q=(document.getElementById('adminProductSearch')?.value||'').toLowerCase(),f=document.getElementById('adminProductFilter')?.value||'all';document.querySelectorAll('#adminProductRows tr').forEach(r=>{const okq=r.dataset.search.includes(q),oks=f==='all'||(f==='pending'&&r.dataset.status==='pending')||(f==='active'&&r.dataset.status==='active')||(f==='featured'&&r.dataset.featured==='yes');r.style.display=okq&&oks?'':'none'})}
