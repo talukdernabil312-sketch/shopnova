@@ -821,7 +821,7 @@ async function openStaffPortal(){
  }
 }
 async function renderSupportStaffWorkspace(host){
- host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Customer Support · Recent Tickets</h3><p class="muted">Ticket details are limited to support work. Customer account contact details are not displayed. MFA verification is required.</p><div id="staffSupportTickets"><div class="notice">Loading tickets…</div></div><button class="navbtn" type="button" onclick="renderSupportStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh tickets</button></section>');
+ if(!document.getElementById("staffSupportTickets"))host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Customer Support · Recent Tickets</h3><p class="muted">Ticket details are limited to support work. Customer account contact details are not displayed. MFA verification is required.</p><div id="staffSupportTickets"><div class="notice">Loading tickets…</div></div><button class="navbtn" type="button" onclick="renderSupportStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh tickets</button></section>');
  const target=document.getElementById("staffSupportTickets");
  const {data,error}=await db.rpc("bazarika_staff_support_tickets");
  if(error){target.innerHTML='<div class="notice danger">Tickets unavailable. Complete MFA verification and try again.</div>';return}
@@ -836,7 +836,7 @@ async function submitStaffSupportReply(ticketId){
  toast("Support reply saved");await renderSupportStaffWorkspace(document.getElementById("staffPortalContent"));
 }
 async function renderFinanceStaffWorkspace(host){
- host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Finance · Payout Overview</h3><p class="muted">Read-only payout queue. Payout account numbers, bank/mobile wallet credentials and owner controls are intentionally hidden. No money is transferred from this workspace.</p><div id="staffFinancePayouts"><div class="notice">Loading payout records…</div></div><button class="navbtn" type="button" onclick="renderFinanceStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh payout queue</button></section>');
+ if(!document.getElementById("staffFinancePayouts"))host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Finance · Payout Overview</h3><p class="muted">Read-only payout queue. Payout account numbers, bank/mobile wallet credentials and owner controls are intentionally hidden. No money is transferred from this workspace.</p><div id="staffFinancePayouts"><div class="notice">Loading payout records…</div></div><button class="navbtn" type="button" onclick="renderFinanceStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh payout queue</button></section>');
  const target=document.getElementById("staffFinancePayouts");
  const {data,error}=await db.rpc("bazarika_staff_finance_payouts");
  if(error){target.innerHTML='<div class="notice danger">Finance records unavailable. Complete MFA verification and try again.</div>';return}
