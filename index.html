@@ -683,7 +683,7 @@ async function sellerDashboard(){
  if(itemsError){alert(itemsError.message);return}
  const [{data:sales,error:salesError},{data:payouts,error:payoutError},{data:sellerOrders,error:sellerOrdersError}]=await Promise.all([
   db.from("order_items").select("seller_net_amount,platform_commission,quantity,orders!inner(status,created_at)").eq("seller_id",user.id),
-  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,created_at").eq("seller_id",user.id).order("created_at",{ascending:false}),
+  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,admin_note,created_at").eq("seller_id",user.id).order("created_at",{ascending:false}),
   db.from("order_items").select("id,order_id,product_name,quantity,line_total,orders!inner(order_number,status,created_at),shopnova_seller_fulfillments(status)").eq("seller_id",user.id).order("created_at",{ascending:false})
  ]);
  if(salesError||payoutError||sellerOrdersError){alert((salesError||payoutError||sellerOrdersError).message);return}
@@ -718,12 +718,13 @@ function sellerPayoutForm(maximum){
  modal(`<h2>Request payout</h2><p class="muted">Available balance: ${money(maximum)}</p><div class="field"><label>Amount (BDT)</label><input id="payAmount" type="number" min="1" max="${maximum}" step="0.01"></div><div class="field"><label>Payout method</label><select id="payMethod"><option value="bKash">bKash</option><option value="Nagad">Nagad</option><option value="Bank transfer">Bank transfer</option></select></div><div class="field"><label>Account number</label><input id="payAccount" maxlength="100" placeholder="Your wallet / bank account"></div><div class="notice">Submitting a request does not send money automatically. Admin must review and mark it paid.</div><button class="primary" onclick="submitSellerPayout(${maximum})">Submit request</button>`);
 }
 async function updateSellerFulfillment(orderItemId){
- const status=document.getElementById("fulfillmentStatus-"+orderItemId)?.value;
+ const status=document.getElementById('fulfillmentStatus-'+orderItemId)?.value;
+ const note=document.getElementById('fulfillmentNote-'+orderItemId)?.value.trim()||'';
  if(!status)return;
- const {error}=await db.rpc("shopnova_update_seller_fulfillment",{p_order_item_id:orderItemId,p_status:status,p_seller_note:null});
- if(error){alert("Could not update order fulfilment: "+error.message);return}
- toast("Order fulfilment updated");
- await sellerDashboard();
+ if(note.length>500){alert('Customer note must be 500 characters or fewer.');return}
+ const {error}=await db.rpc('shopnova_update_seller_fulfillment',{p_order_item_id:orderItemId,p_status:status,p_seller_note:note||null});
+ if(error){alert('Could not update order fulfilment: '+error.message);return}
+ toast('Order fulfilment updated');await sellerDashboard();
 }
 async function submitSellerPayout(maximum){
  const amount=Number(document.getElementById("payAmount").value),payout_method=document.getElementById("payMethod").value,payout_account=document.getElementById("payAccount").value.trim();
