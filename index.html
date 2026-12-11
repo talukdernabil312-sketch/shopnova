@@ -1679,7 +1679,46 @@ function printOrderInvoice(orderId){
  if(!w){alert("Please allow pop-ups to print your invoice.");return}
  const items=(order.order_items||[]).map(i=>'<tr><td>'+escapeHTML(i.product_name)+'</td><td>'+Number(i.quantity||0)+'</td><td>'+money(i.unit_price)+'</td><td>'+money(i.line_total)+'</td></tr>').join("");
  const subtotal=order.subtotal??(order.order_items||[]).reduce((n,i)=>n+Number(i.line_total||0),0),discount=Number(order.discount_amount||0),delivery=Number(order.delivery_fee||0);
- w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Bazarika invoice</title><style>body{font:14px Arial;color:#172033;margin:36px;line-height:1.5}.head{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:18px}.brand{font-size:26px;font-weight:800;color:#4f46e5}.muted{color:#667085}table{width:100%;border-collapse:collapse;margin-top:28px}th,td{padding:12px 8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f4f5f8}.totals{margin:24px 0 0 auto;width:320px}.totals div{display:flex;justify-content:space-between;padding:6px 0}.grand{font-size:18px;font-weight:bold;border-top:2px solid #222;padding-top:12px}@media print{body{margin:12mm}.actions{display:none}}</style></head><body><div class="head"><div><div class="brand">Bazarika</div><div class="muted">Marketplace invoice</div></div><div><b>Invoice</b><br>'+escapeHTML(order.order_number||String(order.id).slice(0,8))+'<br>'+new Date(order.created_at).toLocaleString()+'</div></div><p><b>Customer:</b> '+escapeHTML(user?.email||"Bazarika customer")+'<br><b>Status:</b> '+escapeHTML(order.status)+'<br><b>Payment:</b> '+escapeHTML(order.payment_method||"—")+' · '+escapeHTML(order.payment_status||"—")+'</p><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>'+items+'</tbody></table><div class="totals"><div><span>Subtotal</span><b>'+money(subtotal)+'</b></div><div><span>Discount</span><b>− '+money(discount)+'</b></div><div><span>Delivery</span><b>'+money(delivery)+'</b></div><div class="grand"><span>Total</span><span>'+money(order.total_amount)+'</span></div></div>'+(order.customer_note?'<p><b>Delivery instructions:</b> '+escapeHTML(order.customer_note)+'</p>':"")+'<p class="muted">Thank you for shopping with Bazarika.</p><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>');
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Bazarika invoice</title><style>body{font:14px Arial;color:#172033;margin:36px;line-height:1.5}.head{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:18px}.brand{font-size:26px;font-weight:800;color:#4f46e5}.muted{color:#667085}table{width:100%;border-collapse:collapse;margin-top:28px}th,td{padding:12px 8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f4f5f8}.totals{margin:24px 0 0 auto;width:320px}.totals div{display:flex;justify-content:space-between;padding:6px 0}.grand{font-size:18px;font-weight:bold;border-top:2px solid #222;padding-top:12px}@media print{body{margin:12mm}.actions{display:none}}
+/* A.R.T homepage finishing pass */
+.hero{
+ background:radial-gradient(circle at 83% 18%,rgba(255,139,61,.22),transparent 27%),linear-gradient(118deg,#101b3d 0%,#173b82 58%,#246bff 100%);
+ border:1px solid rgba(255,255,255,.12);
+ box-shadow:0 22px 55px rgba(16,27,61,.16);
+ position:relative;
+ isolation:isolate;
+}
+.hero:after{
+ content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(255,255,255,.12);
+ border-radius:50%;right:18%;top:-220px;z-index:-1;pointer-events:none;
+ box-shadow:0 0 0 34px rgba(255,255,255,.025),0 0 0 70px rgba(255,255,255,.02);
+}
+.hero .tag{color:#ffb27b;letter-spacing:2.3px}
+.hero h1 span{color:#ffad70}
+.hero p{color:#e1e9ff;max-width:560px;line-height:1.7}
+.hero .primary{background:#ff8b3d;color:#101b3d;box-shadow:0 9px 22px rgba(255,139,61,.24)}
+.hero .primary:hover{background:#ffab70;transform:translateY(-1px)}
+.hero-secondary{border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.09)}
+.hero-secondary:hover{background:rgba(255,255,255,.17);border-color:#fff}
+.hero-art svg{filter:drop-shadow(0 25px 30px rgba(4,12,35,.28))}
+.art-benefit{border-color:#e5eaf5;box-shadow:0 8px 24px rgba(16,27,61,.045)}
+.art-benefit:nth-child(3) .art-icon{background:#eaf7f2;color:#16835e}
+.art-benefit:nth-child(4) .art-icon{background:#fff4e9;color:#d96c27}
+.section-head h2{color:#101b3d}
+.cat.active,.cat:hover{background:#edf2ff;color:#174cb5;border-color:#cbd9ff}
+#categories .cat{transition:background .18s,border-color .18s,color .18s,transform .18s}
+#categories .cat:hover{transform:translateY(-1px)}
+#products>.section-head{align-items:center}
+.panel{border-color:#e8edf6}
+@media(max-width:760px){
+ .hero{background:radial-gradient(circle at 88% 20%,rgba(255,139,61,.2),transparent 31%),linear-gradient(135deg,#101b3d,#1c4ca2 100%)}
+ .hero:after{right:-160px;top:-215px}
+ .hero-art{opacity:.2}
+}
+@media(prefers-reduced-motion:reduce){
+ .hero .primary,.hero-secondary,#categories .cat{transition:none}
+}
+</style></head><body><div class="head"><div><div class="brand">Bazarika</div><div class="muted">Marketplace invoice</div></div><div><b>Invoice</b><br>'+escapeHTML(order.order_number||String(order.id).slice(0,8))+'<br>'+new Date(order.created_at).toLocaleString()+'</div></div><p><b>Customer:</b> '+escapeHTML(user?.email||"Bazarika customer")+'<br><b>Status:</b> '+escapeHTML(order.status)+'<br><b>Payment:</b> '+escapeHTML(order.payment_method||"—")+' · '+escapeHTML(order.payment_status||"—")+'</p><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>'+items+'</tbody></table><div class="totals"><div><span>Subtotal</span><b>'+money(subtotal)+'</b></div><div><span>Discount</span><b>− '+money(discount)+'</b></div><div><span>Delivery</span><b>'+money(delivery)+'</b></div><div class="grand"><span>Total</span><span>'+money(order.total_amount)+'</span></div></div>'+(order.customer_note?'<p><b>Delivery instructions:</b> '+escapeHTML(order.customer_note)+'</p>':"")+'<p class="muted">Thank you for shopping with Bazarika.</p><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>');
  w.document.close();
 }
 async function openReturnRequest(orderId){
