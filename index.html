@@ -357,10 +357,10 @@ async function checkout(){
  <div class="field"><label>Delivery address</label><textarea id="coAddress" rows="2" placeholder="House, road, street"></textarea></div>
  <div class="row"><div class="field" style="flex:1"><label>Area / Thana</label><input id="coArea" placeholder="e.g. Mirpur"></div><div class="field" style="flex:1"><label>City / District</label><input id="coCity" placeholder="e.g. Dhaka"></div></div>
  <div class="field"><label>Delivery instructions / order note (optional)</label><textarea id="coNote" rows="2" maxlength="1000" placeholder="Landmark, preferred delivery instructions, etc."></textarea></div>
- <div class="field"><label>Payment method</label><select id="coPay"><option value="cod">Cash on Delivery</option></select></div>
+ <div class="field"><label>Payment method</label><select id="coPay"><option value="cod">Cash on Delivery</option><option value="moneybag">Online payment — bKash / Nagad / Rocket / Card (Moneybag)</option><option value="sslcommerz">Online payment — SSLCOMMERZ</option></select></div>
  <div class="field"><label>Discount coupon</label><div class="row"><input id="couponInput" placeholder="Enter coupon code" style="flex:1"><button class="navbtn" onclick="previewShopNovaCoupon()">Apply</button></div><small id="couponMsg" class="muted"></small></div>
  <h3>Subtotal after discount: <span id="checkoutTotal">${money(total)}</span></h3>
- <div class="notice">Delivery charge is calculated from your area and any free-delivery offer. The final charge is shown in your order confirmation. Cash on Delivery only.</div>
+ <div class="notice">Choose Cash on Delivery or a secure hosted online checkout. Online payment options require merchant gateway credentials to be configured.</div>
  <button class="primary" style="width:100%" onclick="placeOrder()">Place order</button><div id="orderMsg"></div>`);
  if(checkoutAddressId)selectCheckoutAddress(checkoutAddressId);
 }
@@ -376,7 +376,7 @@ async function placeOrder(){
  const name=document.getElementById("coName")?.value.trim()||"",phone=document.getElementById("coPhone")?.value.trim()||"",address=document.getElementById("coAddress")?.value.trim()||"",area=document.getElementById("coArea")?.value.trim()||"",city=document.getElementById("coCity")?.value.trim()||"",method=document.getElementById("coPay")?.value,note=document.getElementById("coNote")?.value.trim()||"";
  if(!name||!phone||!address||!area||!city){alert("Please complete name, phone, address, area and city/district.");return}
  if(!/^(?:\+?8801|01)[3-9]\d{8}$/.test(phone.replace(/[\s-]/g,""))){alert("Enter a valid Bangladesh mobile number.");return}
- if(method!=="cod"){alert("Online payments are not activated yet. Please choose Cash on Delivery.");return}
+ if(!["cod","moneybag","sslcommerz"].includes(method)){alert("Please choose a valid payment method.");return}
  if(!db||!user){alert("Please sign in first.");return}
  const button=document.querySelector("#modalContent button.primary");if(button){button.disabled=true;button.textContent="Submitting order…"}
  try{
@@ -394,6 +394,13 @@ async function placeOrder(){
   if(cartError)throw new Error("Cart could not be saved: "+cartError.message);
   const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addrId,p_customer_note:note||null,p_coupon_code:appliedShopNovaCoupon||null});
   if(error)throw new Error("Order failed: "+error.message);
+  if(method==="moneybag"||method==="sslcommerz"){
+   const functionName=method==="moneybag"?"shopnova-moneybag-payment":"shopnova-payment";
+   const {data:paymentData,error:paymentError}=await db.functions.invoke(functionName,{body:{order_id:order.order_id}});
+   if(paymentError||!paymentData?.payment_url)throw new Error(paymentData?.error||paymentError?.message||"Online payment could not be started. Your order remains unpaid; you can retry from My Orders.");
+   cart=[];saveCart();appliedShopNovaCoupon='';
+   window.location.assign(paymentData.payment_url);return;
+  }
   cart=[];saveCart();appliedShopNovaCoupon='';
   const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
   modal('<div class="notice success"><h2>Order placed successfully!</h2><p>Thank you for shopping with ShopNova.</p><p>Order number: <b>'+escapeHTML(orderNo)+'</b></p><p>Payment: Cash on Delivery</p><hr><p>Subtotal: '+money(order.subtotal||0)+'</p><p>Discount: −'+money(order.discount_amount||0)+'</p><p>Delivery fee: '+money(order.delivery_fee||0)+'</p><h3>Total to pay: '+money(order.total_amount||0)+'</h3><p class="muted">Your order is pending confirmation. You can follow order status and courier tracking from My Orders.</p></div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="primary" onclick="customerOrders()">View my orders</button><button class="navbtn" onclick="closeModal()">Continue shopping</button></div>');
