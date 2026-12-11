@@ -826,8 +826,8 @@ async function renderOwnerStaffControl(host){
  const {data,error}=await db.rpc("bazarika_owner_list_staff");
  if(error){host.innerHTML='<div class="notice danger">Staff list could not be loaded.</div>';return}
  host.innerHTML='<div class="notice"><strong>Owner-only area.</strong> This control centre is not shown to buyers, sellers, or public visitors. Staff members cannot open owner controls or assign roles.</div>'+
- '<h3>Assign a staff role</h3><p class="muted">Enter the account UUID of an already registered team member. Never share your owner password or OTP.</p>'+
- '<label>Team member account UUID<input id="bazarikaStaffUserId" autocomplete="off" placeholder="User UUID"></label>'+
+ '<h3>Assign a staff role</h3><p class="muted">Find an already registered team member by email, then assign only the required role. Never share your owner password or OTP.</p>'+
+ '<label>Registered team member email<input id="bazarikaStaffEmail" type="email" autocomplete="off" placeholder="member@example.com"></label><button class="navbtn" type="button" onclick="searchBazarikaStaffAccount()">Find account</button><input id="bazarikaStaffUserId" type="hidden"><div id="bazarikaStaffLookupResult" class="muted" aria-live="polite">Search an existing Bazarika account by its registered email.</div>'+
  '<label>Position<select id="bazarikaStaffRole">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join("")+'</select></label>'+
  '<label>Reason (optional)<input id="bazarikaStaffReason" maxlength="500" placeholder="Why this access is needed"></label>'+
  '<button class="primary" id="bazarikaAssignStaffBtn" onclick="assignBazarikaStaff()">Assign role</button>'+
@@ -835,11 +835,23 @@ async function renderOwnerStaffControl(host){
  (data?.length?'<div class="table-wrap"><table><thead><tr><th>Member</th><th>Position</th><th>Status</th><th>Action</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+escapeHTML(x.full_name||x.email||x.user_id)+'</td><td>'+escapeHTML(x.role_key)+'</td><td>'+(x.is_active?'Active':'Revoked')+'</td><td>'+(x.is_active?'<button class="navbtn" onclick="revokeBazarikaStaff(\''+x.user_id+'\')">Remove access</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No staff members have been assigned yet.</p>')+
  '<p class="muted">Owner identity and full administrative authority remain separate from every staff position.</p>';
 }
+async function searchBazarikaStaffAccount(){
+ const email=document.getElementById("bazarikaStaffEmail")?.value.trim();
+ const result=document.getElementById("bazarikaStaffLookupResult");
+ const hidden=document.getElementById("bazarikaStaffUserId");
+ if(hidden)hidden.value="";
+ if(!email){if(result)result.textContent="Enter the member's registered email address.";return}
+ if(result)result.textContent="Searching registered accounts…";
+ const {data,error}=await db.rpc("bazarika_owner_find_staff_account",{p_email:email});
+ if(error||!data?.found){if(result)result.textContent=error?"Account lookup failed. Please try again.":"No matching registered account was found.";return}
+ if(hidden)hidden.value=data.user_id;
+ if(result)result.textContent="Verified account: "+(data.full_name||"Bazarika member")+" · "+data.email+". You can now assign a limited role.";
+}
 async function assignBazarikaStaff(){
  const id=document.getElementById("bazarikaStaffUserId")?.value.trim();
  const role=document.getElementById("bazarikaStaffRole")?.value;
  const reason=document.getElementById("bazarikaStaffReason")?.value.trim()||null;
- if(!id){alert("Enter the registered team member account UUID.");return}
+ if(!id){alert("Search and verify an existing member by email first.");return}
  if(!confirm("Assign the selected limited staff role to this account?"))return;
  const {data,error}=await db.rpc("bazarika_owner_assign_staff",{p_user_id:id,p_role_key:role,p_reason:reason});
  if(error||!data?.success){alert("Staff role could not be assigned: "+(error?.message||"Please verify the account UUID."));return}
