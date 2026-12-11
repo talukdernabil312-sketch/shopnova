@@ -1077,16 +1077,37 @@ async function setShopNovaProductActive(id,is_active){
 }
 
 async function sellerEditProduct(id){
- const {data:p,error}=await db.from("products").select("id,name,category_id,description,price,stock_quantity,is_active").eq("id",id).eq("seller_id",user.id).maybeSingle();
+ const {data:p,error}=await db.from("products").select("id,name,category_id,description,price,compare_at_price,sku,stock_quantity,image_url,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,is_active").eq("id",id).eq("seller_id",user.id).maybeSingle();
  if(error||!p){alert(error?.message||"Product not found.");return}
  if(p.is_active){alert("Ask admin to unpublish this product before editing.");return}
- const name=prompt("Product name",p.name);if(name===null)return;
- const price=Number(prompt("Price (BDT)",p.price));if(!Number.isFinite(price)||price<=0){alert("Invalid price.");return}
- const stock_quantity=Number(prompt("Stock quantity",p.stock_quantity));if(!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Stock must be a whole number zero or greater.");return}
- const description=prompt("Description",p.description||"");if(description===null)return;
- const {error:updateError}=await db.from("products").update({name:name.trim(),price,stock_quantity,description}).eq("id",id).eq("seller_id",user.id).eq("is_active",false);
- if(updateError){alert("Product update failed: "+updateError.message);return}
- toast("Changes saved for admin review");await sellerDashboard();
+ const specs=Object.entries(p.specifications||{}).map(([k,v])=>k+": "+v).join("\n");
+ modal(`<h2>Edit product listing</h2><p class="muted">Changes will be sent for review. Your listing remains hidden until approved.</p>
+ <div class="field"><label>Product name *</label><input id="seName" maxlength="120" value="${escapeHTML(p.name)}"></div>
+ <div class="row"><div class="field"><label>Brand</label><input id="seBrand" maxlength="80" value="${escapeHTML(p.brand||"")}"></div><div class="field"><label>Model</label><input id="seModel" maxlength="80" value="${escapeHTML(p.model||"")}"></div></div>
+ <div class="row"><div class="field"><label>Price (BDT) *</label><input id="sePrice" type="number" min="1" step="0.01" value="${Number(p.price)}"></div><div class="field"><label>Previous price</label><input id="seCompare" type="number" min="1" step="0.01" value="${p.compare_at_price??""}"></div><div class="field"><label>Stock</label><input id="seStock" type="number" min="0" max="1000000" value="${p.stock_quantity}"></div></div>
+ <div class="row"><div class="field"><label>SKU</label><input id="seSku" maxlength="80" value="${escapeHTML(p.sku||"")}"></div><div class="field"><label>Condition</label><select id="seCondition"><option value="new" ${p.condition==="new"?"selected":""}>New</option><option value="used" ${p.condition==="used"?"selected":""}>Used</option><option value="refurbished" ${p.condition==="refurbished"?"selected":""}>Refurbished</option></select></div></div>
+ <div class="row"><div class="field"><label>Warranty</label><input id="seWarranty" maxlength="120" value="${escapeHTML(p.warranty||"")}"></div><div class="field"><label>Country of origin</label><input id="seOrigin" maxlength="80" value="${escapeHTML(p.origin_country||"")}"></div></div>
+ <div class="field"><label>Replace product image (optional)</label><input id="seImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div>
+ <div class="field"><label>Description *</label><textarea id="seDesc" maxlength="4000" rows="4">${escapeHTML(p.description||"")}</textarea></div>
+ <div class="field"><label>Specifications (Feature: Value per line)</label><textarea id="seSpecs" maxlength="3000" rows="4">${escapeHTML(specs)}</textarea></div>
+ <div class="field"><label>Return policy</label><input id="seReturn" maxlength="300" value="${escapeHTML(p.return_policy||"")}"></div>
+ <div class="field"><label>Shipping information</label><textarea id="seShipping" maxlength="500" rows="2">${escapeHTML(p.shipping_info||"")}</textarea></div>
+ <button class="primary" onclick="sellerUpdateProduct('${p.id}')">Save changes for review</button>`);
+}
+async function sellerUpdateProduct(id){
+ const val=k=>document.getElementById(k)?.value?.trim()||"";
+ const name=val("seName"),price=Number(val("sePrice")),compareRaw=val("seCompare"),compare_at_price=compareRaw?Number(compareRaw):null,stock_quantity=Number(val("seStock")),description=val("seDesc");
+ const specifications={};val("seSpecs").split("\n").forEach(line=>{const i=line.indexOf(":");if(i>0){const k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)specifications[k]=v;}});
+ if(name.length<3||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){alert("Check product name, price, stock and description.");return}
+ if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
+ try{
+  const uploaded=await uploadShopNovaProductImage("seImageFile");
+  const changes={name,price,compare_at_price,sku:val("seSku")||null,stock_quantity,description,brand:val("seBrand")||null,model:val("seModel")||null,condition:val("seCondition"),warranty:val("seWarranty")||null,origin_country:val("seOrigin")||null,specifications,return_policy:val("seReturn")||null,shipping_info:val("seShipping")||null};
+  if(uploaded)changes.image_url=uploaded;
+  const {error}=await db.from("products").update(changes).eq("id",id).eq("seller_id",user.id).eq("is_active",false);
+  if(error)throw error;
+  toast("Product changes saved for admin review");await sellerDashboard();
+ }catch(e){alert("Product update failed: "+e.message)}
 }
 async function sellerSaveProduct(){
  const val=id=>document.getElementById(id)?.value?.trim()||"";
