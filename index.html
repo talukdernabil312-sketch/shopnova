@@ -870,7 +870,7 @@ function translateBazarikaNode(node,lang){
 }
 function applyBazarikaLanguage(lang){if(!["bn","en","bl"].includes(lang))lang="en";document.documentElement.lang=lang==="bn"?"bn":"en";translateBazarikaNode(document.body,lang);const select=document.getElementById("languageSelect");if(select)select.value=lang}
 function setBazarikaLanguage(lang){try{localStorage.setItem(BAZARIKA_LANG_KEY,lang)}catch(_){}applyBazarikaLanguage(lang)}
-(function initBazarikaLanguage(){const lang=getBazarikaLanguage();applyBazarikaLanguage(lang);const observer=new MutationObserver(records=>{const current=getBazarikaLanguage();records.forEach(record=>{record.addedNodes?.forEach(node=>translateBazarikaNode(node,current));if(record.type==="characterData")translateBazarikaNode(record.target,current)})});observer.observe(document.body,{childList:true,subtree:true,characterData:true)})();
+(function initBazarikaLanguage(){const lang=getBazarikaLanguage();applyBazarikaLanguage(lang);const observer=new MutationObserver(records=>{const current=getBazarikaLanguage();records.forEach(record=>{record.addedNodes?.forEach(node=>translateBazarikaNode(node,current));if(record.type==="characterData")translateBazarikaNode(record.target,current)})});observer.observe(document.body,{childList:true,subtree:true,characterData:true})})();
 
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(error=>console.warn("Bazarika offline support:",error)));}
 init();
