@@ -472,7 +472,7 @@ async function submitBazarikaEmailChange(){
  const email=(document.getElementById("bazarikaNewEmail")?.value||"").trim().toLowerCase();
  const msg=document.getElementById("bazarikaEmailChangeMsg");
  const btn=document.querySelector("#modal .primary");
- if(!/^\\S+@\\S+\\.\\S+$/.test(email)){msg.textContent="Enter a valid email address.";return}
+ if(!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Enter a valid email address.";return}
  if(email===String(user?.email||"").toLowerCase()){msg.textContent="This is already your current email address.";return}
  if(btn)btn.disabled=true;msg.textContent="Requesting email change…";
  try{
