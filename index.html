@@ -424,7 +424,7 @@ async function adminTab(which,existing){
  }else if(which==='support'){
   const {data,error}=await db.from('shopnova_support_tickets').select('id,user_id,subject,category,message,status,admin_reply,created_at').order('created_at',{ascending:false}).limit(100);
   if(error){body.textContent=error.message;return}
-  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Issue</th><th>Message</th><th>Status</th><th>Reply / Action</th></tr></thead><tbody>'+(data||[]).map(t=>'<tr><td>'+escapeHTML(String(t.user_id).slice(0,8))+'</td><td>'+escapeHTML(t.subject)+'<br><small>'+escapeHTML(t.category)+'</small></td><td>'+escapeHTML(t.message)+'</td><td>'+escapeHTML(t.status)+'</td><td>'+(t.admin_reply?'<small>Reply: '+escapeHTML(t.admin_reply)+'</small><br>':'')+'<button onclick="reviewSupportTicket(\''+t.id+'\',\'in_progress\')">In progress</button> <button onclick="reviewSupportTicket(\''+t.id+'\',\'answered\')">Reply</button> <button onclick="reviewSupportTicket(\''+t.id+'\',\'closed\')">Close</button></td></tr>').join('')+'</tbody></table></div>';
+  body.innerHTML='<p class="muted">Review customer issues, write a clear reply, then update the ticket status. Closed tickets are read-only.</p><div class="field"><label>Search tickets</label><input id="adminSupportSearch" placeholder="Ticket, customer, subject or message..." oninput="filterAdminSupport()"></div><div class="field"><label>Status</label><select id="adminSupportFilter" onchange="filterAdminSupport()"><option value="all">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="answered">Answered</option><option value="closed">Closed</option></select></div><div class="tablewrap"><table><thead><tr><th>Ticket / Customer</th><th>Issue</th><th>Message</th><th>Status</th><th>Reply / Action</th></tr></thead><tbody id="adminSupportRows">'+(data||[]).map(t=>'<tr data-status="'+t.status+'" data-search="'+escapeHTML([t.id,t.user_id,t.subject,t.category,t.message].join(' ').toLowerCase())+'"><td><small>'+escapeHTML(t.id.slice(0,8))+'</small><br>'+escapeHTML(String(t.user_id).slice(0,8))+'<br><small>'+new Date(t.created_at).toLocaleString()+'</small></td><td>'+escapeHTML(t.subject)+'<br><small>'+escapeHTML(t.category)+'</small></td><td>'+escapeHTML(t.message)+'</td><td><b>'+escapeHTML(t.status.replaceAll('_',' '))+'</b></td><td>'+(t.status!=='closed'?'<textarea id="supportReply-'+t.id+'" maxlength="3000" rows="3" placeholder="Write customer reply (max 3,000 chars)">'+escapeHTML(t.admin_reply||'')+'</textarea><br><button onclick="reviewSupportTicket(\''+t.id+'\',\'in_progress\')">In progress</button> <button onclick="reviewSupportTicket(\''+t.id+'\',\'answered\')">Send reply</button> <button onclick="reviewSupportTicket(\''+t.id+'\',\'closed\')">Close</button>':'<small>Ticket closed</small>')+'</td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<p class="empty">No support tickets yet.</p>');
  }else if(which==='returns'){
   const {data,error}=await db.from('shopnova_return_requests').select('id,order_id,user_id,reason,customer_note,status,admin_note,refund_amount,refund_reference,created_at,orders(order_number,total_amount,payment_method,payment_status)').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
@@ -549,7 +549,7 @@ async function openSupport(){
  if(!user){openAuth();return}
  const {data,error}=await db.from("shopnova_support_tickets").select("id,subject,category,message,status,admin_reply,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
  if(error){alert("Support history could not be loaded: "+error.message);return}
- modal('<h2>Customer support</h2><p class="muted">Send a message to ShopNova support and track replies here.</p><button class="primary" onclick="openSupportForm()">Create support ticket</button>'+(data||[]).map(t=>'<div class="panel"><b>'+escapeHTML(t.subject)+'</b><p class="muted">'+escapeHTML(t.category)+' · '+escapeHTML(t.status)+' · '+new Date(t.created_at).toLocaleDateString()+'</p><p>'+escapeHTML(t.message)+'</p>'+(t.admin_reply?'<div class="notice"><b>ShopNova reply</b><p>'+escapeHTML(t.admin_reply)+'</p></div>':'<p class="muted">Waiting for ShopNova response.</p>')+'</div>').join('')||'<p class="empty">No support tickets yet.</p>');
+ modal('<h2>Customer support</h2><p class="muted">Send a message to ShopNova support and track replies here. Keep your ticket ID for reference.</p><button class="primary" onclick="openSupportForm()">Create support ticket</button>'+(data||[]).map(t=>'<div class="panel"><b>'+escapeHTML(t.subject)+'</b><p class="muted">Ticket #'+escapeHTML(t.id.slice(0,8))+' · '+escapeHTML(t.category)+' · <b>'+escapeHTML(t.status.replaceAll('_',' '))+'</b> · '+new Date(t.created_at).toLocaleDateString()+'</p><p>'+escapeHTML(t.message)+'</p>'+(t.admin_reply?'<div class="notice"><b>ShopNova reply</b><p>'+escapeHTML(t.admin_reply)+'</p></div>':'<p class="muted">Waiting for ShopNova response.</p>')+'</div>').join('')||'<p class="empty">No support tickets yet.</p>');
 }
 function openSupportForm(){
  modal('<h2>Contact ShopNova</h2><div class="field"><label>Subject</label><input id="supportSubject" maxlength="120" placeholder="How can we help?"></div><div class="field"><label>Category</label><select id="supportCategory"><option>Order problem</option><option>Payment</option><option>Return / Refund</option><option>Product issue</option><option>Seller issue</option><option>Account</option><option>Other</option></select></div><div class="field"><label>Message</label><textarea id="supportMessage" maxlength="3000" rows="5" placeholder="Describe your issue (at least 10 characters)"></textarea></div><button class="primary" onclick="submitSupportTicket()">Send message</button>');
@@ -561,13 +561,18 @@ async function submitSupportTicket(){
  if(!data?.success){alert("Support ticket could not be created.");return}
  toast("Support ticket submitted");await openSupport();
 }
+function filterAdminSupport(){const q=(document.getElementById('adminSupportSearch')?.value||'').trim().toLowerCase(),status=document.getElementById('adminSupportFilter')?.value||'all';document.querySelectorAll('#adminSupportRows tr').forEach(r=>{r.style.display=r.dataset.search.includes(q)&&(status==='all'||r.dataset.status===status)?'':'none'});}
 async function reviewSupportTicket(id,status){
- const reply=prompt("Reply to the customer (leave blank to keep the current reply):","");
+ const input=document.getElementById("supportReply-"+id),reply=input?.value.trim()||"";
+ if(reply.length>3000){alert("Reply must be 3,000 characters or fewer.");return}
+ if(status==='answered'&&!reply){alert("Write a reply before marking this ticket answered.");return}
+ if(status==='closed'&&!confirm("Close this support ticket?"))return;
  const changes={status,updated_at:new Date().toISOString()};
- if(reply!==null&&reply.trim())changes.admin_reply=reply.trim();
+ if(reply)changes.admin_reply=reply;
  const {error}=await db.from("shopnova_support_tickets").update(changes).eq("id",id);
  if(error){alert("Support ticket update failed: "+error.message);return}
- toast("Support ticket updated");await adminTab("support");
+ toast(status==='answered'?"Customer reply sent":("Support ticket "+status.replaceAll('_',' ')));
+ await adminTab("support");
 }
 async function openProductReviews(productId){
  const {data,error}=await db.from("shopnova_product_reviews").select("rating,review_text,created_at,admin_reply").eq("product_id",productId).eq("status","published").order("created_at",{ascending:false}).limit(30);
