@@ -907,11 +907,19 @@ async function openSellerKyc(){
 }
 async function uploadSellerKycFile(file,label){
  if(!file)return null;
+ if(!user?.id)throw new Error("Please sign in again before uploading verification documents.");
  if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>5242880)throw new Error(label+" must be PDF/JPG/PNG/WEBP under 5 MB.");
  const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"");
+ if(!["jpg","jpeg","png","webp","pdf"].includes(ext))throw new Error(label+" has an unsupported file extension.");
  const path=user.id+"/"+crypto.randomUUID()+"."+ext;
  const {error}=await db.storage.from("bazarika-seller-kyc").upload(path,file,{upsert:false,contentType:file.type});
  if(error)throw error;return path;
+}
+async function cleanupUnsubmittedSellerKycFiles(paths){
+ const safePaths=[...new Set((paths||[]).filter(path=>typeof path==="string"&&user?.id&&path.startsWith(user.id+"/")&&!path.includes("..")))];
+ if(!safePaths.length)return null;
+ const {error}=await db.storage.from("bazarika-seller-kyc").remove(safePaths);
+ return error||null;
 }
 async function submitSellerKyc(){
  const msg=document.getElementById("kycMessage");
@@ -922,14 +930,20 @@ async function submitSellerKyc(){
  const nidFile=document.getElementById("kycNidFile")?.files?.[0],tradeFile=document.getElementById("kycTradeFile")?.files?.[0];
  if(legal_name.length<2||!business_address||nid_last4.length!==4||!nidFile){msg.textContent="Complete required fields and attach your ID document.";return}
  const button=document.querySelector("#modal .primary");if(button)button.disabled=true;msg.textContent="Uploading securely…";
+ const uploadedPaths=[];
  try{
   const nid_document_path=await uploadSellerKycFile(nidFile,"Identity document");
+  if(nid_document_path)uploadedPaths.push(nid_document_path);
   const trade_license_path=await uploadSellerKycFile(tradeFile,"Trade license");
+  if(trade_license_path)uploadedPaths.push(trade_license_path);
   const {error}=await db.from("shopnova_seller_kyc").insert({user_id:user.id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status:"pending"});
   if(error)throw error;
   modal("<h2>Verification submitted</h2><p>Your documents are submitted for admin review. Product publishing remains locked until seller approval.</p>");
- }catch(error){msg.textContent="Submission failed: "+error.message}
- finally{if(button)button.disabled=false}
+ }catch(error){
+  const cleanupError=await cleanupUnsubmittedSellerKycFiles(uploadedPaths);
+  msg.textContent="Submission failed: "+(error?.message||"Please try again.")+(cleanupError?" Some temporary files could not be removed automatically; please contact support.":" Temporary uploads were cleaned up where safe.");
+  if(cleanupError)console.warn("Bazarika KYC temporary-file cleanup failed:",cleanupError);
+ }finally{if(button)button.disabled=false}
 }
 async function openSellerKycDocument(path){
  if(user?.app_metadata?.role!=="admin")return;
