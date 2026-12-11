@@ -139,7 +139,7 @@ function init(){
    db.auth.onAuthStateChange((event,s)=>{
     user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();
     if(user){loadWishlistIds();recordBazarikaDeviceSession();}
-    if(event==='PASSWORD_RECOVERY')openPasswordUpdate();
+    if(event==='PASSWORD_RECOVERY'&&!bazarikaRecoveryUpdateInProgress)openPasswordUpdate();
    });
   }catch(error){
    console.error("Bazarika auth initialization:",error);
@@ -254,15 +254,27 @@ function openAuth(){
 }
 async function openPasswordRecovery(){
  const email=document.getElementById('authEmail')?.value.trim()||'';
- modal('<h2>Reset your password</h2><p class="muted">Enter your account email to request a secure reset link.</p><div class="field"><label>Email address</label><input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" value="'+escapeHTML(email)+'" placeholder="you@example.com"></div><button class="primary" onclick="sendPasswordRecovery()">Send reset link</button><div id="recoveryMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>');
+ modal('<h2>Reset your password</h2><p class="muted">Enter your account email to request a secure reset link.</p><div class="field"><label>Email address</label><input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" value="'+escapeHTML(email)+'" placeholder="you@example.com"></div><button class="primary" id="recoveryRequestBtn" onclick="sendPasswordRecovery()">Send reset link</button><div id="recoveryMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>');
 }
+let bazarikaRecoveryRequestBusy=false;
 async function sendPasswordRecovery(){
- const email=document.getElementById('recoveryEmail')?.value.trim()||'';const msg=document.getElementById('recoveryMsg');
- if(!db){msg.textContent='Account service unavailable. Please refresh.';return}
+ const email=(document.getElementById('recoveryEmail')?.value||'').trim().toLowerCase();const msg=document.getElementById('recoveryMsg');
+ const button=document.getElementById('recoveryRequestBtn');
+ if(!msg)return;
+ if(!db){msg.textContent='Account service is temporarily unavailable. Please try again later.';return}
  if(!/^\S+@\S+\.\S+$/.test(email)){msg.textContent='Enter a valid email address.';return}
- msg.textContent='Sending recovery email…';const button=document.querySelector('#modal .primary');if(button)button.disabled=true;
- try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){msg.textContent='Could not send reset email. Please try later.';return}msg.textContent='If this email is registered, a reset link will arrive shortly. Check inbox and spam.'}
- catch(e){msg.textContent='Could not send reset email. Please try later.'}finally{if(button)button.disabled=false}
+ if(bazarikaRecoveryRequestBusy)return;
+ bazarikaRecoveryRequestBusy=true;
+ if(button)button.disabled=true;
+ msg.textContent='If this email can receive a recovery link, instructions will be sent shortly. Check your inbox and spam folder.';
+ try{
+  await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+ }catch(_){
+  // Keep the response identical to avoid exposing account-existence or provider details.
+ }finally{
+  bazarikaRecoveryRequestBusy=false;
+  if(button)button.disabled=false;
+ }
 }
 let bazarikaRecoveryUpdateInProgress=false;
 function openPasswordUpdate(){
