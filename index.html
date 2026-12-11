@@ -670,8 +670,7 @@ async function submitSellerApplication(){
  if(error){alert("Application failed: "+error.message);return}
  closeModal();document.getElementById("sellerStatus").textContent="Application submitted. ShopNova admin approval is required.";toast("Seller application submitted");
 }
-async 
-async async function saveSellerStock(productId){
+async function saveSellerStock(productId){
  const input=document.getElementById("sellerStock-"+productId),value=Number(input?.value);
  if(!input||!Number.isInteger(value)||value<0||value>1000000){alert("Enter a whole stock quantity from 0 to 1,000,000.");return}
  const {error}=await db.rpc("shopnova_seller_update_inventory",{p_product_id:productId,p_stock_quantity:value});
