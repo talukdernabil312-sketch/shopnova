@@ -78,7 +78,7 @@ async function adminTab(which,existing){
   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Store</th><th>Phone</th><th>Description</th><th>Status</th><th>Review</th></tr></thead><tbody>'+(data||[]).map(s=>'<tr><td>'+escapeHTML(s.store_name)+'</td><td>'+escapeHTML(s.phone||'—')+'</td><td>'+escapeHTML(s.description||'—')+'</td><td>'+escapeHTML(s.status)+'</td><td>'+(s.status==='pending'?'<button onclick="reviewSeller(\''+s.user_id+'\',\'approved\')">Approve</button> <button onclick="reviewSeller(\''+s.user_id+'\',\'rejected\')">Reject</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  }else if(which==='orders'){
   const rows=existing||((await db.from('orders').select('*').order('created_at',{ascending:false}).limit(50)).data||[]);
-  const states=['pending','confirmed','processing','shipped','delivered','cancelled','refunded'];
+  const states=['pending','confirmed','processing','shipped','delivered','cancelled'];
   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer ID</th><th>Total</th><th>Payment</th><th>Status</th><th>Update</th></tr></thead><tbody>'+rows.map(o=>'<tr><td>'+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</td><td>'+escapeHTML(String(o.user_id).slice(0,8))+'</td><td>'+money(o.total_amount)+'</td><td>'+escapeHTML(o.payment_method)+'</td><td>'+escapeHTML(o.status)+'</td><td><select id="orderStatus-'+o.id+'">'+states.map(s=>'<option value="'+s+'" '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select> <button onclick="updateOrder(\''+o.id+'\')">Save</button></td></tr>').join('')+'</tbody></table></div>';
  }else{
   const {data,error}=await db.from('products').select('id,name,price,stock_quantity,is_active,categories(name)').order('created_at',{ascending:false});
@@ -93,9 +93,18 @@ async function saveProduct(){const name=document.getElementById("pName").value.t
 
 async function customerOrders(){
  if(!user){openAuth();return}
- const {data:orders,error}=await db.from("orders").select("id,order_number,status,payment_status,total_amount,created_at,order_items(product_name,quantity,unit_price,line_total)").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
+ const {data:orders,error}=await db.from("orders").select("id,order_number,status,payment_method,payment_status,total_amount,created_at,order_items(product_name,quantity,unit_price,line_total)").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
  if(error){alert("Orders could not be loaded: "+error.message);return}
- modal('<h2>My orders</h2>'+(orders||[]).map(o=>'<div class="panel"><b>Order '+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</b><div class="muted">'+new Date(o.created_at).toLocaleString()+'</div><p>Status: <b>'+escapeHTML(o.status)+'</b> · Payment: '+escapeHTML(o.payment_status)+'</p>'+((o.order_items||[]).map(i=>'<div class="cartline"><span>'+escapeHTML(i.product_name)+' × '+i.quantity+'</span><b>'+money(i.line_total)+'</b></div>').join(''))+'<p><b>Total: '+money(o.total_amount)+'</b></p></div>').join('')||'<div class="empty">You have not placed any orders yet.</div>');
+ modal('<h2>My orders</h2>'+(orders||[]).map(o=>'<div class="panel"><b>Order '+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</b><div class="muted">'+new Date(o.created_at).toLocaleString()+'</div><p>Status: <b>'+escapeHTML(o.status)+'</b> · Payment: '+escapeHTML(o.payment_status)+'</p>'+(o.status==='pending'&&o.payment_method==='cash_on_delivery'&&o.payment_status==='unpaid'?'<button class="danger" onclick="cancelCustomerOrder(\\''+o.id+'\\')">Cancel order</button>':'')+((o.order_items||[]).map(i=>'<div class="cartline"><span>'+escapeHTML(i.product_name)+' × '+i.quantity+'</span><b>'+money(i.line_total)+'</b></div>').join(''))+'<p><b>Total: '+money(o.total_amount)+'</b></p></div>').join('')||'<div class="empty">You have not placed any orders yet.</div>');
+}
+async function cancelCustomerOrder(orderId){
+ if(!user){openAuth();return}
+ if(!confirm("Cancel this pending order? The reserved stock will be returned."))return;
+ const {data,error}=await db.rpc("shopnova_cancel_order",{p_order_id:orderId});
+ if(error){alert("Order cancellation failed: "+error.message);return}
+ if(!data?.success){alert("Order could not be cancelled.");return}
+ toast("Order cancelled and stock restored");
+ await customerOrders();
 }
 async function openSeller(){
  if(!user){openAuth();return}
