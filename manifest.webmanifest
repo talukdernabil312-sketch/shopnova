@@ -1,0 +1,19 @@
+{
+  "name": "Bazarika — Shop the Better Way",
+  "short_name": "Bazarika",
+  "description": "Discover, shop and sell across Bangladesh.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f5",
+  "theme_color": "#103c3a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
