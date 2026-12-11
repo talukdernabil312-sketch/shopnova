@@ -1054,7 +1054,7 @@ async function sellerAddProductForm(){
  <div class="row"><div class="field"><label>Model</label><input id="spModel" maxlength="80"></div><div class="field"><label>SKU / Seller code</label><input id="spSku" maxlength="80"></div></div>
  <div class="row"><div class="field"><label>Price (BDT) *</label><input id="spPrice" type="number" min="1" step="0.01"></div><div class="field"><label>Previous price (optional)</label><input id="spCompare" type="number" min="1" step="0.01" placeholder="Must be higher than current price"></div><div class="field"><label>Stock *</label><input id="spStock" type="number" min="0" max="1000000" value="1"></div></div>
  <div class="row"><div class="field"><label>Condition</label><select id="spCondition"><option value="new">New</option><option value="used">Used</option><option value="refurbished">Refurbished</option></select></div><div class="field"><label>Warranty</label><input id="spWarranty" maxlength="120" placeholder="Example: 6 months / No warranty"></div></div>
- <div class="field"><label>Product images (JPG/PNG/WEBP/AVIF, max 5 MB each)</label><input id="spImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple></div><div class="field"><label>Or primary image URL (optional)</label><input id="spImage" type="url"></div>
+ <div class="field"><label>Product images (JPG/PNG/WEBP/AVIF, max 5 MB each)</label><input id="spImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or primary image URL (optional)</label><input id="spImage" type="url"></div>
  <div class="field"><label>Full description *</label><textarea id="spDesc" maxlength="4000" rows="5" placeholder="Explain features, included items, compatibility, size, materials and any limitations."></textarea></div>
  <div class="field"><label>Specifications (one per line: Feature: Value)</label><textarea id="spSpecs" maxlength="3000" rows="4" placeholder="Color: Black&#10;RAM: 8 GB&#10;Storage: 128 GB"></textarea></div>
  <div class="row"><div class="field"><label>Country of origin</label><input id="spOrigin" maxlength="80"></div><div class="field"><label>Return policy</label><input id="spReturn" maxlength="300" placeholder="State the actual return terms"></div></div>
@@ -1099,6 +1099,7 @@ async function sellerSaveProduct(){
  if(Object.keys(specifications).length>30){alert("Add no more than 30 specification rows.");return}
  try{
   const uploaded=await uploadShopNovaProductImage("spImageFile"),image_url=uploaded||val("spImage")||null;
+  if(!image_url)throw new Error("Please add at least one clear product image.");
   const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);
   const {error}=await db.from("products").insert({name,slug,category_id,price,compare_at_price,sku,stock_quantity,image_url,description,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,is_active:false,is_featured:false,seller_id:user.id});
   if(error)throw error;
