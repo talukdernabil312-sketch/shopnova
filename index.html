@@ -343,8 +343,18 @@ async function openCustomerAccount(){
  <button class="navbtn" onclick="sendCustomerPhoneOtp()">Send phone verification code</button>
  <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter SMS code"></div><button class="primary" onclick="verifyCustomerPhoneOtp()">Verify phone</button></div>
  <button class="primary" style="margin-top:10px" onclick="saveCustomerProfile()">Save name</button>
+ <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" onclick="loadMyLoginHistory()">Login history</button></div>
+ <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}`);
+}
+async function loadMyLoginHistory(){
+ const host=document.getElementById("myLoginHistory");if(!host||!user)return;
+ host.textContent="Loading account activity…";
+ const {data,error}=await db.rpc("bazarika_my_login_history");
+ if(error){host.textContent="Login history unavailable: "+error.message;return}
+ const labels={sign_in:"Successful sign-in",account_created:"Account created",email_verified:"Email verified",phone_verified:"Phone verified"};
+ host.innerHTML=(data||[]).length?(data||[]).map(x=>"<div style='padding:8px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(labels[x.event_type]||x.event_type)+"</b><div class='muted'>"+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join(""):"No recent activity recorded yet.";
 }
 async function saveCustomerProfile(){
  const full_name=document.getElementById("profileFullName")?.value.trim()||"";
