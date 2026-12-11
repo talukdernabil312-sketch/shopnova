@@ -17,6 +17,7 @@
 <header class="header"><div class="wrap nav">
  <div class="logo">Shop<span>Nova</span></div>
  <div class="search"><span>⌕</span><input id="searchInput" placeholder="Search products, brands and more..." oninput="renderProducts()"></div>
+ <button class="navbtn" onclick="openNotifications()">♧ Alerts <span id="notificationCount">0</span></button>
  <button class="navbtn" onclick="openWishlist()">♡ Wishlist</button>
  <button class="navbtn" onclick="openAuth()">Account</button>
  <button class="navbtn" onclick="openCart()">Cart <span id="cartCount">0</span></button>
@@ -48,7 +49,7 @@ const demoProducts=[
 ];
 function money(n){return "৳"+Number(n||0).toLocaleString("en-BD")}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
+function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();refreshNotificationCount();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount();refreshNotificationCount();if(user)loadWishlistIds()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
 async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,stock_quantity,image_url,category_id,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("ShopNova products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
 function renderCategories(){let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="cat ${activeCategory===c?"active":""}" onclick="activeCategory='${escapeHTML(c)}';renderCategories();renderProducts()">${escapeHTML(c)}</button>`).join("")}
 async function loadWishlistIds(){
@@ -87,6 +88,30 @@ function openCart(){let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<h2>Y
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){modal(`<h2>Welcome to ShopNova</h2><div class="muted">Sign in or create your customer account.</div><div class="field"><label>Email</label><input id="authEmail" type="email" placeholder="you@example.com"></div><div class="field"><label>Password</label><input id="authPass" type="password" placeholder="At least 6 characters"></div><div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div><div id="authMsg" class="muted" style="margin-top:12px"></div>`)}
 async function auth(mode){let email=document.getElementById("authEmail").value,password=document.getElementById("authPass").value,msg=document.getElementById("authMsg");if(!db){msg.textContent="Demo mode only. Configure Supabase in public/app.js (this starter currently has no real accounts).";return}let r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});msg.textContent=r.error?.message||(mode==="signup"?"Check your email to confirm your account.":"Signed in successfully.");if(!r.error&&mode==="signin"){user=r.data.user;refreshAccount();setTimeout(closeModal,700)}}
+async function refreshNotificationCount(){
+ const el=document.getElementById("notificationCount");if(!el)return;
+ if(!db||!user){el.textContent="0";return}
+ const {count,error}=await db.from("shopnova_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).eq("is_read",false);
+ if(error){console.warn("Notification count:",error.message);return}
+ el.textContent=String(count||0);
+}
+async function openNotifications(){
+ if(!user){openAuth();return}
+ const {data,error}=await db.from("shopnova_notifications").select("id,title,message,notification_type,is_read,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
+ if(error){alert("Notifications could not be loaded: "+error.message);return}
+ const rows=data||[];
+ modal('<div class="row" style="justify-content:space-between;align-items:center"><h2>Notifications</h2><button class="navbtn" onclick="markAllNotificationsRead()">Mark all read</button></div>'+(rows.length?rows.map(n=>'<div class="panel" style="margin:10px 0;'+(n.is_read?'opacity:.7':'border-left:4px solid var(--brand)')+'"><div class="row" style="justify-content:space-between"><b>'+escapeHTML(n.title)+'</b><small class="muted">'+new Date(n.created_at).toLocaleString()+'</small></div><p>'+escapeHTML(n.message)+'</p>'+(n.is_read?'':'<button class="navbtn" onclick="markNotificationRead(\''+n.id+'\')">Mark read</button>')+'</div>').join(''):'<div class="empty">You have no notifications yet.</div>'));
+}
+async function markNotificationRead(id){
+ const {error}=await db.from("shopnova_notifications").update({is_read:true}).eq("id",id).eq("user_id",user.id);
+ if(error){alert("Could not update notification: "+error.message);return}
+ await refreshNotificationCount();openNotifications();
+}
+async function markAllNotificationsRead(){
+ const {error}=await db.from("shopnova_notifications").update({is_read:true}).eq("user_id",user.id).eq("is_read",false);
+ if(error){alert("Could not update notifications: "+error.message);return}
+ await refreshNotificationCount();openNotifications();
+}
 async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?`Signed in as ${user.email}`:"Sign in to view your orders and manage your profile."}
 function checkout(){if(!cart.length)return;if(!user){closeModal();openAuth();return}let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<h2>Checkout</h2><div class="muted">Delivery and payment details</div><div class="field"><label>Full name</label><input id="coName" placeholder="Your name"></div><div class="field"><label>Phone number</label><input id="coPhone" placeholder="01XXXXXXXXX"></div><div class="field"><label>Delivery address</label><textarea id="coAddress" rows="3" placeholder="House, road, area, district"></textarea></div><div class="field"><label>Payment method</label><select id="coPay"><option value="cod">Cash on Delivery</option><option value="bkash">bKash (manual confirmation)</option><option value="nagad">Nagad (manual confirmation)</option></select></div><div class="field"><label>Transaction ID (for bKash/Nagad)</label><input id="coTxn" placeholder="Enter after sending payment"></div><h3>Total: ${money(total)}</h3><div class="notice">Demo payment flow: no money is collected here. Configure an approved payment gateway before accepting live online payments.</div><button class="primary" style="width:100%" onclick="placeOrder()">Place order</button><div id="orderMsg"></div>`)}
 async function placeOrder(){const name=document.getElementById("coName").value.trim(),phone=document.getElementById("coPhone").value.trim(),address=document.getElementById("coAddress").value.trim(),method=document.getElementById("coPay").value;if(!name||!phone||!address){alert("Please complete name, phone and address.");return}if(method!=="cod"){alert("Online payments are not activated yet. Please choose Cash on Delivery.");return}if(!db||!user){alert("Please sign in first.");return}const {data:addr,error:addressError}=await db.from("addresses").insert({user_id:user.id,recipient_name:name,phone,address_line:address,city:"Bangladesh",country:"Bangladesh",is_default:false}).select("id").single();if(addressError){alert("Address could not be saved: "+addressError.message);return}const cartRows=cart.map(x=>({user_id:user.id,product_id:x.id,quantity:x.qty}));const {error:cartError}=await db.from("cart_items").upsert(cartRows,{onConflict:"user_id,product_id"});if(cartError){alert("Cart could not be saved: "+cartError.message);return}const {data:order,error}=await db.rpc("shopnova_place_order",{p_address_id:addr.id,p_customer_note:null});if(error){alert("Order failed: "+error.message);return}cart=[];saveCart();modal("<h2>Order submitted</h2><div class='success notice'>Order "+escapeHTML(order.order_number||"")+" submitted successfully. Pay on delivery.</div><button class='primary' onclick='closeModal()'>Done</button>");}
