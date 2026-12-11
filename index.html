@@ -448,12 +448,21 @@ function addCart(id){
  if(line){line.qty++;line.price=Number(p.price);line.name=p.name}else cart.push({id:p.id,name:p.name,price:Number(p.price),qty:1});
  saveCart();toast("Added to cart")
 }
+function selectProductImage(button){
+ const image=document.getElementById("productMainImage");if(!image||!button?.dataset?.image)return;
+ image.src=button.dataset.image;
+ document.querySelectorAll(".gallery-thumb").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",active?"true":"false")});
+}
 function openProductDetails(id){
  const p=products.find(x=>String(x.id)===String(id));if(!p)return;
  trackRecentlyViewed(p.id);
  const stock=Number(p.stock??p.stock_quantity??0);
  const sellerButton=p.seller_id?'<button class="navbtn" data-seller="'+escapeHTML(p.seller_id)+'" onclick="openSellerStorefront(this.dataset.seller)">Visit seller storefront</button>':'';
- const html='<div class="row" style="align-items:flex-start;gap:18px;flex-wrap:wrap"><div style="flex:1;min-width:180px">'+(p.image_url?'<img id="productMainImage" src="'+escapeHTML(p.image_url)+'" alt="'+escapeHTML(p.name)+'" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:#f6f7fb">':'<div class="photo" style="height:220px;border-radius:12px">'+escapeHTML(p.emoji||"📦")+'</div>')+'</div>'+(Array.isArray(p.gallery_images)&&p.gallery_images.length?'<div class="product-gallery" aria-label="Product photos">'+p.gallery_images.slice(0,8).map((url,index)=>'<img src="'+escapeHTML(url)+'" alt="'+escapeHTML(p.name)+' photo '+(index+1)+'" loading="lazy" onclick="document.getElementById(\'productMainImage\').src=this.src" style="cursor:pointer">').join("")+'</div>':'')+'<div style="flex:1.2;min-width:220px"><div class="tag">'+escapeHTML(p.category||"General")+(p.is_featured?' · Featured':'')+'</div><h2>'+escapeHTML(p.name)+'</h2><div class="price">'+money(p.price)+(Number(p.compare_at_price)>Number(p.price)?'<span class="old">'+money(p.compare_at_price)+'</span>':'')+'</div><p class="muted">'+(stock>0?'In stock · '+stock+' available':'Currently out of stock')+'</p>'+(p.sku?'<p class="muted">SKU: '+escapeHTML(p.sku)+'</p>':'')+(p.brand?'<p><b>Brand:</b> '+escapeHTML(p.brand)+'</p>':'')+(p.model?'<p><b>Model:</b> '+escapeHTML(p.model)+'</p>':'')+'<p><b>Condition:</b> '+escapeHTML(({new:"New",used:"Used",refurbished:"Refurbished"})[p.condition]||"Not specified")+'</p>'+(p.warranty?'<p><b>Warranty:</b> '+escapeHTML(p.warranty)+'</p>':'')+(p.origin_country?'<p><b>Country of origin:</b> '+escapeHTML(p.origin_country)+'</p>':'')+'<p style="white-space:pre-wrap">'+escapeHTML(p.description||"No product description provided.")+'</p>'+(p.specifications&&Object.keys(p.specifications).length?'<h3>Specifications</h3><div class="tablewrap"><table>'+Object.entries(p.specifications).map(([k,v])=>'<tr><th>'+escapeHTML(k)+'</th><td>'+escapeHTML(String(v))+'</td></tr>').join("")+'</table></div>':'')+(p.return_policy?'<p><b>Return policy:</b> '+escapeHTML(p.return_policy)+'</p>':'')+(p.shipping_info?'<p><b>Shipping:</b> '+escapeHTML(p.shipping_info)+'</p>':'')+sellerButton+' <button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductReviews(this.dataset.product)">Read reviews</button><button class="primary" style="width:100%;margin-top:12px" '+(stock<=0?'disabled':'')+' data-product="'+escapeHTML(p.id)+'" onclick="addCart(this.dataset.product)">Add to cart</button></div></div>';
+ const gallery=Array.isArray(p.gallery_images)?p.gallery_images.filter(url=>typeof url==="string"&&url.trim()).slice(0,8):[];
+ const mainImage=p.image_url||gallery[0]||"";
+ const galleryImages=[...new Set([mainImage,...gallery].filter(Boolean))].slice(0,8);
+ const imagePanel='<div class="product-media">'+(mainImage?'<div class="product-main-frame"><img id="productMainImage" src="'+escapeHTML(mainImage)+'" alt="'+escapeHTML(p.name)+'" loading="eager"></div>':'<div class="photo product-main-placeholder">'+escapeHTML(p.emoji||"📦")+'</div>')+(galleryImages.length>1?'<div class="product-gallery" aria-label="Product photos">'+galleryImages.map((url,index)=>'<button type="button" class="gallery-thumb '+(url===mainImage?'active':'')+'" aria-label="View product photo '+(index+1)+'" aria-pressed="'+(url===mainImage?'true':'false')+'" data-image="'+escapeHTML(url)+'" onclick="selectProductImage(this)"><img src="'+escapeHTML(url)+'" alt="'+escapeHTML(p.name)+' thumbnail '+(index+1)+'" loading="lazy"></button>').join("")+'</div>':'')+'</div>';
+ const html='<div class="product-detail-layout"><div class="product-detail-media">'+imagePanel+'</div><div class="product-detail-info"><div class="tag">'+escapeHTML(p.category||"General")+(p.is_featured?' · Featured':'')+'</div><h2>'+escapeHTML(p.name)+'</h2><div class="price">'+money(p.price)+(Number(p.compare_at_price)>Number(p.price)?'<span class="old">'+money(p.compare_at_price)+'</span>':'')+'</div><p class="muted">'+(stock>0?'In stock · '+stock+' available':'Currently out of stock')+'</p>'+(p.sku?'<p class="muted">SKU: '+escapeHTML(p.sku)+'</p>':'')+(p.brand?'<p><b>Brand:</b> '+escapeHTML(p.brand)+'</p>':'')+(p.model?'<p><b>Model:</b> '+escapeHTML(p.model)+'</p>':'')+'<p><b>Condition:</b> '+escapeHTML(({new:"New",used:"Used",refurbished:"Refurbished"})[p.condition]||"Not specified")+'</p>'+(p.warranty?'<p><b>Warranty:</b> '+escapeHTML(p.warranty)+'</p>':'')+(p.origin_country?'<p><b>Country of origin:</b> '+escapeHTML(p.origin_country)+'</p>':'')+'<p style="white-space:pre-wrap">'+escapeHTML(p.description||"No product description provided.")+'</p>'+(p.specifications&&Object.keys(p.specifications).length?'<h3>Specifications</h3><div class="tablewrap"><table>'+Object.entries(p.specifications).map(([k,v])=>'<tr><th>'+escapeHTML(k)+'</th><td>'+escapeHTML(String(v))+'</td></tr>').join("")+'</table></div>':'')+(p.return_policy?'<p><b>Return policy:</b> '+escapeHTML(p.return_policy)+'</p>':'')+(p.shipping_info?'<p><b>Shipping:</b> '+escapeHTML(p.shipping_info)+'</p>':'')+sellerButton+' <button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductReviews(this.dataset.product)">Read reviews</button><button class="primary" style="width:100%;margin-top:12px" '+(stock<=0?'disabled':'')+' data-product="'+escapeHTML(p.id)+'" onclick="addCart(this.dataset.product)">Add to cart</button></div></div>';
  modal(html.replace("</div></div>","</div>"+renderRecommendations(p)+"</div></div>"));
 }
 function openSellerStorefront(sellerId){
@@ -1718,6 +1727,31 @@ function printOrderInvoice(orderId){
 @media(prefers-reduced-motion:reduce){
  .hero .primary,.hero-secondary,#categories .cat{transition:none}
 }
+ 
+/* A.R.T product detail and gallery refinement */
+#modalContent .product-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px;align-items:start}
+#modalContent .product-detail-media{min-width:0}
+#modalContent .product-main-frame{display:grid;place-items:center;min-height:300px;padding:16px;background:linear-gradient(145deg,#f6f8ff,#edf2ff);border:1px solid #e4eaf7;border-radius:18px;overflow:hidden}
+#modalContent .product-main-frame img{display:block;width:100%;height:300px;object-fit:contain;transition:transform .22s ease}
+#modalContent .product-main-frame:hover img{transform:scale(1.025)}
+#modalContent .product-main-placeholder{min-height:300px;border-radius:18px}
+#modalContent .product-detail-info{min-width:0}
+#modalContent .product-detail-info h2{color:#101b3d;font-size:clamp(21px,3vw,29px);line-height:1.2;margin:10px 0}
+#modalContent .product-detail-info .price{font-size:25px;font-weight:850;color:#174cb5;margin:10px 0}
+#modalContent .product-gallery{display:flex;gap:9px;overflow-x:auto;padding:3px 1px 8px;margin-top:11px}
+#modalContent .gallery-thumb{flex:0 0 68px;width:68px;height:68px;padding:4px;border:1px solid #e1e7f2;border-radius:11px;background:#fff;cursor:pointer}
+#modalContent .gallery-thumb img{width:100%;height:100%;object-fit:contain;border-radius:7px}
+#modalContent .gallery-thumb.active{border:2px solid #246bff;box-shadow:0 0 0 3px rgba(36,107,255,.1)}
+#modalContent .product-detail-info .tablewrap{max-width:100%;overflow-x:auto}
+@media(max-width:650px){
+ #modalContent .product-detail-layout{grid-template-columns:minmax(0,1fr);gap:16px}
+ #modalContent .product-main-frame,#modalContent .product-main-placeholder{min-height:230px}
+ #modalContent .product-main-frame img{height:230px}
+ #modalContent .product-detail-info .price{font-size:23px}
+ #modalContent .product-gallery{gap:8px}
+ #modalContent .gallery-thumb{flex-basis:60px;width:60px;height:60px}
+}
+@media(prefers-reduced-motion:reduce){#modalContent .product-main-frame img{transition:none}}
 </style></head><body><div class="head"><div><div class="brand">Bazarika</div><div class="muted">Marketplace invoice</div></div><div><b>Invoice</b><br>'+escapeHTML(order.order_number||String(order.id).slice(0,8))+'<br>'+new Date(order.created_at).toLocaleString()+'</div></div><p><b>Customer:</b> '+escapeHTML(user?.email||"Bazarika customer")+'<br><b>Status:</b> '+escapeHTML(order.status)+'<br><b>Payment:</b> '+escapeHTML(order.payment_method||"—")+' · '+escapeHTML(order.payment_status||"—")+'</p><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>'+items+'</tbody></table><div class="totals"><div><span>Subtotal</span><b>'+money(subtotal)+'</b></div><div><span>Discount</span><b>− '+money(discount)+'</b></div><div><span>Delivery</span><b>'+money(delivery)+'</b></div><div class="grand"><span>Total</span><span>'+money(order.total_amount)+'</span></div></div>'+(order.customer_note?'<p><b>Delivery instructions:</b> '+escapeHTML(order.customer_note)+'</p>':"")+'<p class="muted">Thank you for shopping with Bazarika.</p><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>');
  w.document.close();
 }
