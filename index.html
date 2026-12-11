@@ -132,11 +132,11 @@ function init(){
    db.auth.getSession().then(({data,error})=>{
     if(error)console.warn("Bazarika session restore:",error.message);
     user=data?.session?.user||null;
-    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts();
+    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts();if(user)recordBazarikaDeviceSession();
    }).catch(error=>console.error("Bazarika auth startup:",error));
    db.auth.onAuthStateChange((_e,s)=>{
     user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();
-    if(user)loadWishlistIds();
+    if(user){loadWishlistIds();recordBazarikaDeviceSession();}
    });
   }catch(error){
    console.error("Bazarika auth initialization:",error);
@@ -345,8 +345,27 @@ async function openCustomerAccount(){
  <button class="primary" style="margin-top:10px" onclick="saveCustomerProfile()">Save name</button>
  <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" onclick="loadMyLoginHistory()">Login history</button></div>
  <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
+ <div class="section-head"><div><h3>Recognized devices</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div id="myDevices" class="panel muted">Device details are self-reported by this browser and may be inaccurate.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}`);
+}
+function bazarikaSessionKey(){
+ let key=sessionStorage.getItem("bazarika_session_key");
+ if(!key){key=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2));sessionStorage.setItem("bazarika_session_key",key)}
+ return key;
+}
+async function recordBazarikaDeviceSession(){
+ if(!user||!db)return;
+ try{
+  await db.rpc("bazarika_record_device_session",{p_session_key:bazarikaSessionKey(),p_user_agent:navigator.userAgent||"",p_platform:navigator.platform||"",p_language:navigator.language||"",p_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"",p_screen_class:Math.max(screen.width,screen.height)<600?"mobile":Math.max(screen.width,screen.height)<1100?"tablet":"desktop"});
+ }catch(e){console.warn("Device session record unavailable",e)}
+}
+async function loadMyDevices(){
+ const host=document.getElementById("myDevices");if(!host||!user)return;
+ host.textContent="Loading device history…";
+ const {data,error}=await db.rpc("bazarika_my_devices");
+ if(error){host.textContent="Device history unavailable: "+error.message;return}
+ host.innerHTML=(data||[]).map(x=>"<div style='padding:9px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(x.screen_class||"Device")+" · "+escapeHTML(x.platform||"Unknown platform")+"</b><div class='muted'>"+escapeHTML(x.language||"")+" · "+escapeHTML(x.timezone||"")+"</div><div class='muted'>"+escapeHTML(x.user_agent||"").slice(0,220)+"</div><div class='muted'>First seen: "+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join("")||"No device sessions recorded yet.";
 }
 async function loadMyLoginHistory(){
  const host=document.getElementById("myLoginHistory");if(!host||!user)return;
