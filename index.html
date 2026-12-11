@@ -457,8 +457,10 @@ async function adminTab(which,existing){
  }else if(which==='payouts'){
   const {data,error}=await db.from('shopnova_payout_requests').select('id,seller_id,amount,payout_method,payout_account,status,admin_note,created_at').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
-  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Seller</th><th>Amount</th><th>Method / account</th><th>Status</th><th>Action</th></tr></thead><tbody>'+(data||[]).map(p=>`<tr><td>${escapeHTML(String(p.seller_id).slice(0,8))}</td><td>${money(p.amount)}</td><td>${escapeHTML(p.payout_method)} / ${escapeHTML(p.payout_account)}</td><td>${escapeHTML(p.status)}</td><td>${p.status==='pending'||p.status==='approved'?'<button onclick="reviewPayout(\''+p.id+'\',\'paid\')">Mark paid</button> <button onclick="reviewPayout(\''+p.id+'\',\'rejected\')">Reject</button>':'—'}</td></tr>`).join('')+'</tbody></table></div>';
-  }else if(which==='sellers'){
+  const rows=data||[];
+  const summary={pending:rows.filter(x=>x.status==='pending').length,approved:rows.filter(x=>x.status==='approved').length,paid:rows.filter(x=>x.status==='paid').length,rejected:rows.filter(x=>x.status==='rejected').length};
+  body.innerHTML='<p class="muted">Review payout requests in controlled stages. Mark a request as paid only after the money has actually been sent outside ShopNova. A transaction/reference note is required for payment confirmation.</p><div class="adminstats"><div class="stat"><span class="muted">Pending review</span><b>'+summary.pending+'</b></div><div class="stat"><span class="muted">Approved</span><b>'+summary.approved+'</b></div><div class="stat"><span class="muted">Paid</span><b>'+summary.paid+'</b></div><div class="stat"><span class="muted">Rejected</span><b>'+summary.rejected+'</b></div></div><div class="tablewrap"><table><thead><tr><th>Seller</th><th>Amount</th><th>Method / account</th><th>Status</th><th>Admin note / payment reference</th><th>Action</th></tr></thead><tbody>'+rows.map(p=>'<tr><td><small>'+escapeHTML(String(p.seller_id).slice(0,8))+'</small></td><td><b>'+money(p.amount)+'</b></td><td>'+escapeHTML(p.payout_method)+' / '+escapeHTML(p.payout_account)+'</td><td><b>'+escapeHTML(p.status)+'</b></td><td><input id="payout-note-'+p.id+'" maxlength="1200" value="'+escapeHTML(p.admin_note||'')+'" placeholder="'+(p.status==='approved'?'Payment reference required when paid':'Reason / internal note')+'" style="min-width:190px;width:100%"></td><td>'+(p.status==='pending'?'<button class="primary" onclick="reviewPayout(\''+p.id+'\',\'approved\')">Approve</button> <button class="navbtn" onclick="reviewPayout(\''+p.id+'\',\'rejected\')">Reject</button>':p.status==='approved'?'<button class="primary" onclick="reviewPayout(\''+p.id+'\',\'paid\')">Confirm paid</button> <button class="navbtn" onclick="reviewPayout(\''+p.id+'\',\'rejected\')">Reject</button>':'<span class="muted">Final</span>')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty">No payout requests yet.</div>');
+ }else if(which==='sellers'){
   const {data,error}=await db.from('shopnova_sellers').select('user_id,store_name,phone,description,status,created_at').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
   const rows=data||[];
@@ -731,8 +733,21 @@ async function submitSellerPayout(maximum){
  closeModal();toast("Payout request submitted");sellerDashboard();
 }
 async function reviewPayout(id,status){
- const {error}=await db.from("shopnova_payout_requests").update({status,updated_at:new Date().toISOString()}).eq("id",id);
- if(error){alert(error.message);return}toast("Payout "+status);await adminTab("payouts");
+ if(!["approved","paid","rejected"].includes(status)){alert("Invalid payout action.");return}
+ const note=document.getElementById("payout-note-"+id)?.value.trim()||"";
+ if(note.length>1200){alert("Admin note must be 1,200 characters or fewer.");return}
+ if(status==="rejected"&&!note){alert("A rejection reason is required so the seller understands the decision.");return}
+ if(status==="paid"&&!note){alert("Enter the actual payment transaction/reference number before confirming payment.");return}
+ const messages={
+  approved:"Approve this payout request? No money will be sent automatically.",
+  rejected:"Reject this payout request? The seller will receive your reason.",
+  paid:"Confirm that the payout has ALREADY been sent to the seller outside ShopNova. This only records the completed payment."
+ };
+ if(!confirm(messages[status]))return;
+ const {data,error}=await db.from("shopnova_payout_requests").update({status,admin_note:note||null}).eq("id",id).select("id,status").maybeSingle();
+ if(error){alert("Payout update failed: "+error.message);return}
+ if(!data){alert("No payout was updated. Check administrator access and current request status.");return}
+ toast("Payout "+status);await adminTab("payouts");
 }
 async function sellerAddProductForm(){
  const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");
