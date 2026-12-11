@@ -26,7 +26,7 @@
 <div class="section-head"><div><h2>Shop by category</h2><div class="muted">Discover something for every day</div></div></div>
 <div class="cats" id="categories"></div>
 <section id="products"><div class="section-head"><div><h2>Popular products</h2><div class="muted">A handpicked selection from ShopNova</div></div><span class="muted" id="productCount"></span></div><div class="grid" id="productGrid"></div></section>
-<section class="panel" id="accountPanel"><div class="section-head"><div><h2>Your ShopNova account</h2><div class="muted" id="accountText">Sign in to view your orders and manage your profile.</div></div><button class="primary" onclick="openAuth()">Sign in / Register</button></div><div class="tabbar"><button class="navbtn" onclick="openSeller()">Sell on ShopNova</button><button class="navbtn" onclick="sellerDashboard()">Seller dashboard</button></div><div id="sellerStatus" class="muted">Become a seller and reach customers across Bangladesh.</div></section>
+<section class="panel" id="accountPanel"><div class="section-head"><div><h2>Your ShopNova account</h2><div class="muted" id="accountText">Sign in to view your orders and manage your profile.</div></div><button class="primary" onclick="openAuth()">Sign in / Register</button></div><div class="tabbar"><button class="navbtn" onclick="customerOrders()">My orders</button><button class="navbtn" onclick="openSeller()">Sell on ShopNova</button><button class="navbtn" onclick="sellerDashboard()">Seller dashboard</button></div><div id="sellerStatus" class="muted">Become a seller and reach customers across Bangladesh.</div></section>
 <section class="panel hidden" id="adminPanel"><div class="section-head"><div><h2>Owner dashboard</h2><div class="muted">ShopNova management centre</div></div><button class="navbtn" onclick="closeAdmin()">Close</button></div><div id="adminContent"></div></section>
 </main>
 <footer class="footer"><div class="wrap"><div class="logo">Shop<span>Nova</span></div><p>Shopping made simple.</p><small>© <span id="year"></span> ShopNova. Demo storefront — configure Supabase before production use.</small></div></footer>
@@ -78,7 +78,8 @@ async function adminTab(which,existing){
   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Store</th><th>Phone</th><th>Description</th><th>Status</th><th>Review</th></tr></thead><tbody>'+(data||[]).map(s=>'<tr><td>'+escapeHTML(s.store_name)+'</td><td>'+escapeHTML(s.phone||'—')+'</td><td>'+escapeHTML(s.description||'—')+'</td><td>'+escapeHTML(s.status)+'</td><td>'+(s.status==='pending'?'<button onclick="reviewSeller(\''+s.user_id+'\',\'approved\')">Approve</button> <button onclick="reviewSeller(\''+s.user_id+'\',\'rejected\')">Reject</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  }else if(which==='orders'){
   const rows=existing||((await db.from('orders').select('*').order('created_at',{ascending:false}).limit(50)).data||[]);
-  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer ID</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead><tbody>'+rows.map(o=>'<tr><td>'+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</td><td>'+escapeHTML(String(o.user_id).slice(0,8))+'</td><td>'+money(o.total_amount)+'</td><td>'+escapeHTML(o.payment_method)+'</td><td>'+escapeHTML(o.status)+'</td></tr>').join('')+'</tbody></table></div>';
+  const states=['pending','confirmed','processing','shipped','delivered','cancelled','refunded'];
+  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer ID</th><th>Total</th><th>Payment</th><th>Status</th><th>Update</th></tr></thead><tbody>'+rows.map(o=>'<tr><td>'+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</td><td>'+escapeHTML(String(o.user_id).slice(0,8))+'</td><td>'+money(o.total_amount)+'</td><td>'+escapeHTML(o.payment_method)+'</td><td>'+escapeHTML(o.status)+'</td><td><select id="orderStatus-'+o.id+'">'+states.map(s=>'<option value="'+s+'" '+(s===o.status?'selected':'')+'>'+s+'</option>').join('')+'</select> <button onclick="updateOrder(\''+o.id+'\')">Save</button></td></tr>').join('')+'</tbody></table></div>';
  }else{
   const {data,error}=await db.from('products').select('id,name,price,stock_quantity,is_active,categories(name)').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
@@ -86,10 +87,16 @@ async function adminTab(which,existing){
  }
 }
 async function reviewSeller(id,status){const {error}=await db.from('shopnova_sellers').update({status}).eq('user_id',id);if(error){alert(error.message);return}toast('Seller '+status);await adminTab('sellers')}
-async function updateOrder(id,status){let {error}=await db.from("orders").update({status}).eq("id",id);if(error)alert(error.message);else toast("Order updated")}
+async function updateOrder(id){const status=document.getElementById("orderStatus-"+id)?.value;if(!status)return;let {error}=await db.from("orders").update({status}).eq("id",id);if(error){alert(error.message);return}toast("Order status updated");await adminTab("orders")}
 async function addProductForm(){const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");if(error){alert(error.message);return}modal(`<h2>Add product</h2><div class="field"><label>Product name</label><input id="pName"></div><div class="field"><label>Category</label><select id="pCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="pPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="pStock" type="number" min="0" value="1"></div></div><div class="field"><label>Product image (optional, JPG/PNG/WEBP/AVIF, max 5 MB)</label><input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or image URL (optional)</label><input id="pImage" type="url"></div><div class="field"><label>Description</label><textarea id="pDesc"></textarea></div><button class="primary" onclick="saveProduct()">Save product</button>`);}
 async function saveProduct(){const name=document.getElementById("pName").value.trim(),category_id=document.getElementById("pCat").value,price=Number(document.getElementById("pPrice").value),stock_quantity=Number(document.getElementById("pStock").value),description=document.getElementById("pDesc").value.trim();if(!name||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Please enter a name, category, valid price and stock.");return}try{const uploaded=await uploadShopNovaProductImage("pImageFile"),image_url=uploaded||document.getElementById("pImage").value.trim()||null;const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);const {error}=await db.from("products").insert({name,slug,category_id,price,stock_quantity,image_url,description,is_active:true,seller_id:null});if(error)throw error;closeModal();await loadProducts();await adminTab("products");toast("Product added");}catch(e){alert("Product could not be saved: "+e.message)}}
 
+async function customerOrders(){
+ if(!user){openAuth();return}
+ const {data:orders,error}=await db.from("orders").select("id,order_number,status,payment_status,total_amount,created_at,order_items(product_name,quantity,unit_price,line_total)").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
+ if(error){alert("Orders could not be loaded: "+error.message);return}
+ modal('<h2>My orders</h2>'+(orders||[]).map(o=>'<div class="panel"><b>Order '+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</b><div class="muted">'+new Date(o.created_at).toLocaleString()+'</div><p>Status: <b>'+escapeHTML(o.status)+'</b> · Payment: '+escapeHTML(o.payment_status)+'</p>'+((o.order_items||[]).map(i=>'<div class="cartline"><span>'+escapeHTML(i.product_name)+' × '+i.quantity+'</span><b>'+money(i.line_total)+'</b></div>').join(''))+'<p><b>Total: '+money(o.total_amount)+'</b></p></div>').join('')||'<div class="empty">You have not placed any orders yet.</div>');
+}
 async function openSeller(){
  if(!user){openAuth();return}
  const {data,error}=await db.from("shopnova_sellers").select("user_id,store_name,phone,description,status").eq("user_id",user.id).maybeSingle();
@@ -112,11 +119,12 @@ async function sellerDashboard(){
  if(seller.status!=="approved"){modal("<h2>Seller application</h2><div class='notice'>Your store <b>"+escapeHTML(seller.store_name)+"</b> is currently <b>"+escapeHTML(seller.status)+"</b>. Product publishing unlocks after admin approval.</div>");return}
  const {data:items,error:itemsError}=await db.from("products").select("id,name,price,stock_quantity,is_active").eq("seller_id",user.id).order("created_at",{ascending:false});
  if(itemsError){alert(itemsError.message);return}
- const [{data:sales,error:salesError},{data:payouts,error:payoutError}]=await Promise.all([
+ const [{data:sales,error:salesError},{data:payouts,error:payoutError},{data:sellerOrders,error:sellerOrdersError}]=await Promise.all([
   db.from("order_items").select("seller_net_amount,platform_commission,quantity,orders!inner(status,created_at)").eq("seller_id",user.id),
-  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,created_at").eq("seller_id",user.id).order("created_at",{ascending:false})
+  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,created_at").eq("seller_id",user.id).order("created_at",{ascending:false}),
+  db.from("order_items").select("id,order_id,product_name,quantity,line_total,orders!inner(order_number,status,created_at)").eq("seller_id",user.id).order("created_at",{ascending:false})
  ]);
- if(salesError||payoutError){alert((salesError||payoutError).message);return}
+ if(salesError||payoutError||sellerOrdersError){alert((salesError||payoutError||sellerOrdersError).message);return}
  const delivered=(sales||[]).filter(x=>x.orders?.status==="delivered");
  const gross=delivered.reduce((a,x)=>a+Number(x.seller_net_amount||0),0);
  const reserved=(payouts||[]).filter(x=>["pending","approved","paid"].includes(x.status)).reduce((a,x)=>a+Number(x.amount||0),0);
@@ -126,6 +134,7 @@ async function sellerDashboard(){
  <p class="muted">Only delivered orders are counted. Platform commission is already deducted from seller earnings.</p>
  <button class="primary" onclick="sellerPayoutForm(${available})" ${available<=0?"disabled":""}>Request payout</button>
  <h3>My products</h3><button class="navbtn" onclick="sellerAddProductForm()">Add a product</button><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Live</th></tr></thead><tbody>${(items||[]).map(p=>`<tr><td>${escapeHTML(p.name)}</td><td>${money(p.price)}</td><td>${p.stock_quantity}</td><td>${p.is_active?"Yes":"No"}</td></tr>`).join("")||"<tr><td colspan='4'>No products yet.</td></tr>"}</tbody></table></div>
+ <h3>Customer orders for my products</h3><div class="tablewrap"><table><thead><tr><th>Order</th><th>Product</th><th>Qty</th><th>Line total</th><th>Order status</th></tr></thead><tbody>${(sellerOrders||[]).map(x=>`<tr><td>${escapeHTML(x.orders?.order_number||String(x.order_id).slice(0,8))}</td><td>${escapeHTML(x.product_name)}</td><td>${x.quantity}</td><td>${money(x.line_total)}</td><td>${escapeHTML(x.orders?.status||"")}</td></tr>`).join("")||"<tr><td colspan='5'>No customer orders yet.</td></tr>"}</tbody></table></div>
  <h3>Payout history</h3><div class="tablewrap"><table><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead><tbody>${(payouts||[]).map(p=>`<tr><td>${money(p.amount)}</td><td>${escapeHTML(p.payout_method)}</td><td>${escapeHTML(p.status)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td></tr>`).join("")||"<tr><td colspan='4'>No payout requests yet.</td></tr>"}</tbody></table></div>`);
 }
 function sellerPayoutForm(maximum){
