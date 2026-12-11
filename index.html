@@ -404,6 +404,7 @@ async function openCustomerAccount(){
  <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" onclick="resendBazarikaEmailVerification()">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
  <div class="field"><label>Full name</label><input id="profileFullName" maxlength="120" value="${escapeHTML(p.full_name||"")}" placeholder="Your full name"></div>
  <div class="field"><label>Phone number</label><input id="profilePhone" maxlength="20" value="${escapeHTML(p.phone||"")}" placeholder="01XXXXXXXXX"></div>
+ <div class="muted">A phone number becomes part of your account only after its SMS verification succeeds.</div>
  <div class="muted" id="phoneVerifyStatus" style="margin:6px 0 10px">${p.phone_verified_at?"Verified phone number":"Phone number not verified"}</div>
  <button class="navbtn" onclick="sendCustomerPhoneOtp()">Send phone verification code</button>
  <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter SMS code"></div><button class="primary" onclick="verifyCustomerPhoneOtp()">Verify phone</button></div>
@@ -497,11 +498,17 @@ async function loadMyProfileHistory(){
  }).join(""):"No profile changes recorded yet.";
 }
 async function saveCustomerProfile(){
+ if(!user||!db){alert("Please sign in again.");return}
  const full_name=document.getElementById("profileFullName")?.value.trim()||"";
  if(full_name.length>120){alert("Please check your name.");return}
- const {error}=await db.from("profiles").upsert({id:user.id,full_name:full_name||null,updated_at:new Date().toISOString()},{onConflict:"id"});
- if(error){alert("Profile could not be saved: "+error.message);return}
- toast("Name saved");await openCustomerAccount();
+ const {data:updated,error:updateError}=await db.from("profiles").update({full_name:full_name||null}).eq("id",user.id).select("id").maybeSingle();
+ if(updateError){alert("Profile could not be saved: "+updateError.message);return}
+ if(!updated){
+  const {error:insertError}=await db.from("profiles").insert({id:user.id,full_name:full_name||null});
+  if(insertError){alert("Profile could not be saved: "+insertError.message);return}
+ }
+ toast("Name saved. Phone number is saved only after SMS verification.");
+ await openCustomerAccount();
 }
 function normalizeBazarikaPhone(value){
  const raw=String(value||"").replace(/[\s()-]/g,"");
