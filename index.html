@@ -366,6 +366,32 @@ async function resendBazarikaEmailVerification(){
  }catch(_){if(msg)msg.textContent="Could not send verification email. Please try again later."}
  finally{if(button)button.disabled=false}
 }
+async function loadBazarikaAccountDeletionStatus(){
+ const host=document.getElementById("accountDeletionStatus"),button=document.getElementById("requestAccountDeletionBtn");if(!host||!user)return;
+ const {data,error}=await db.from("bazarika_account_deletion_requests").select("id,status,reason,requested_at,admin_note").eq("user_id",user.id).in("status",["pending","under_review","approved","rejected","completed"]).order("requested_at",{ascending:false}).limit(1);
+ if(error){host.textContent="Deletion request status unavailable: "+error.message;return}
+ const item=data?.[0];if(!item){host.textContent="No account deletion request has been submitted.";if(button)button.disabled=false;return}
+ const labels={pending:"Pending review",under_review:"Under review",approved:"Approved for processing",rejected:"Request declined",completed:"Account closure completed"};
+ host.innerHTML="<b>"+escapeHTML(labels[item.status]||item.status)+"</b><div class='muted'>Requested: "+escapeHTML(new Date(item.requested_at).toLocaleString())+"</div>"+(item.admin_note?"<div>"+escapeHTML(item.admin_note)+"</div>":"");
+ if(button)button.disabled=["pending","under_review","approved","completed"].includes(item.status);
+ if(item.status==="pending")host.innerHTML+="<button class='navbtn' style='margin-top:8px' onclick=\"cancelBazarikaAccountDeletion('"+item.id+"')\">Cancel request</button>";
+}
+async function requestBazarikaAccountDeletion(){
+ if(!user||!db)return;
+ if(!confirm("Submit a request to close your Bazarika account? This does not delete it immediately. Orders, payments, disputes and legally required records may be retained."))return;
+ const button=document.getElementById("requestAccountDeletionBtn");if(button)button.disabled=true;
+ const {data,error}=await db.rpc("bazarika_request_account_deletion",{p_reason:null});
+ if(error){alert("Could not submit account deletion request: "+error.message);if(button)button.disabled=false;return}
+ toast("Account deletion request submitted");
+ await loadBazarikaAccountDeletionStatus();
+}
+async function cancelBazarikaAccountDeletion(id){
+ if(!confirm("Cancel this pending account deletion request?"))return;
+ const {data,error}=await db.rpc("bazarika_cancel_account_deletion",{p_request_id:id});
+ if(error){alert("Could not cancel request: "+error.message);return}
+ if(!data){alert("This request can no longer be cancelled.");return}
+ toast("Deletion request cancelled");await loadBazarikaAccountDeletionStatus();
+}
 async function openCustomerAccount(){
  if(!user){openAuth();return}
  const [{data:profile,error:profileError},{data:addresses,error:addressError}]=await Promise.all([
@@ -373,6 +399,7 @@ async function openCustomerAccount(){
   db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default,created_at").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false})
  ]);
  if(profileError||addressError){alert("Account details could not be loaded: "+(profileError||addressError).message);return}
+ await loadBazarikaAccountDeletionStatus();
  const p=profile||{};
  modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your Bazarika account.</p>
  <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" onclick="resendBazarikaEmailVerification()">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
@@ -387,7 +414,12 @@ async function openCustomerAccount(){
  <div class="section-head"><div><h3>Profile change history</h3><div class="muted">Recent changes to your name and verified phone number</div></div><button class="navbtn" onclick="loadMyProfileHistory()">View history</button></div><div id="myProfileHistory" class="panel muted">Select View history to see profile changes.</div>
  <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" onclick="signOutOtherBazarikaSessions()">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and asks Supabase Auth to revoke other sessions for this account.</div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
- ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}`);
+ ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}
+ <div class="section-head"><div><h2>Privacy & account deletion</h2><div class="muted">Request closure of your Bazarika account</div></div></div>
+ <div class="notice">Account closure is reviewed before processing. Orders, payments, payout records, disputes and legally required audit evidence may need to be retained. Your account will not be deleted automatically when you submit this request.</div>
+ <div id="accountDeletionStatus" class="panel muted">Loading account deletion request…</div>
+ <button class="navbtn" id="requestAccountDeletionBtn" onclick="requestBazarikaAccountDeletion()">Request account deletion</button>
+ <div class="muted" style="margin-top:8px">You may cancel a request while it is still pending review.</div>`);
 }
 function bazarikaSessionKey(){
  let key=sessionStorage.getItem("bazarika_session_key");
