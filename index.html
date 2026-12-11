@@ -411,6 +411,9 @@ async function openCustomerAccount(){
  <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" onclick="loadMyLoginHistory()">Login history</button></div>
  <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
  <div class="section-head"><div><h3>Profile change history</h3><div class="muted">Recent changes to your name and verified phone number</div></div><button class="navbtn" onclick="loadMyProfileHistory()">View history</button></div><div id="myProfileHistory" class="panel muted">Select View history to see profile changes.</div>
+ <div class="section-head"><div><h3>Password & recovery</h3><div class="muted">Change your password after confirming your current password</div></div></div>
+ <button class="navbtn" onclick="openBazarikaPasswordChange()">Change password</button>
+ <div class="muted" style="margin:8px 0 14px">If you cannot sign in, use “Forgot password?” on the login screen. Never share a reset link or OTP with anyone.</div>
  <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" onclick="signOutOtherBazarikaSessions()">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and asks Supabase Auth to revoke other sessions for this account.</div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}
@@ -439,6 +442,33 @@ async function loadMyDevices(){
  if(error){host.textContent="Device history unavailable: "+error.message;return}
  host.innerHTML=(data||[]).map(x=>"<div style='padding:9px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(x.screen_class||"Device")+" · "+escapeHTML(x.platform||"Unknown platform")+"</b>"+(x.is_current_session?" <span class='tag'>Current session</span>":"")+"<div class='muted'>"+escapeHTML(x.language||"")+" · "+escapeHTML(x.timezone||"")+"</div><div class='muted'>"+escapeHTML(x.user_agent||"").slice(0,220)+"</div><div class='muted'>Session recorded: "+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join("")||"No device sessions recorded yet.";
 }
+function openBazarikaPasswordChange(){
+ modal('<h2>Change password</h2><div class="field"><label>Current password</label><input id="currentAccountPassword" type="password" autocomplete="current-password" maxlength="128"></div><div class="field"><label>New password</label><input id="nextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmNextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" onclick="saveBazarikaPasswordChange()">Verify & change password</button><div id="changePasswordMsg" class="muted" role="status" aria-live="polite"></div>');
+}
+async function saveBazarikaPasswordChange(){
+ const current=document.getElementById("currentAccountPassword")?.value||"";
+ const next=document.getElementById("nextAccountPassword")?.value||"";
+ const confirmNext=document.getElementById("confirmNextAccountPassword")?.value||"";
+ const msg=document.getElementById("changePasswordMsg");
+ const btn=document.querySelector("#modal .primary");
+ if(!user?.email||!db){msg.textContent="Please sign in again.";return}
+ if(!current){msg.textContent="Enter your current password.";return}
+ if(next.length<10){msg.textContent="New password must be at least 10 characters.";return}
+ if(next===current){msg.textContent="Choose a password different from your current password.";return}
+ if(next!==confirmNext){msg.textContent="New passwords do not match.";return}
+ if(btn)btn.disabled=true;
+ msg.textContent="Verifying your current password…";
+ try{
+  const check=await db.auth.signInWithPassword({email:user.email,password:current});
+  if(check.error){msg.textContent="Current password could not be verified. Check it and try again.";return}
+  const result=await db.auth.updateUser({password:next});
+  if(result.error){msg.textContent="Password change failed. Please try again.";return}
+  msg.textContent="Password changed. For extra safety, log out other devices if you do not recognize a session.";
+  toast("Password updated");
+  setTimeout(closeModal,1600);
+ }catch(e){msg.textContent="Password change failed. Please try again."}
+ finally{if(btn)btn.disabled=false}
+}
 async function signOutOtherBazarikaSessions(){
  if(!user||!db){alert("Please sign in first.");return}
  if(!confirm("Log out this account from all other devices? Your current device will stay signed in."))return;
@@ -452,7 +482,7 @@ async function loadMyLoginHistory(){
  host.textContent="Loading account activity…";
  const {data,error}=await db.rpc("bazarika_my_login_history");
  if(error){host.textContent="Login history unavailable: "+error.message;return}
- const labels={sign_in:"Successful sign-in",account_created:"Account created",email_verified:"Email verified",email_unverified:"Email verification removed",email_changed:"Email address changed",phone_verified:"Phone verified",phone_unverified:"Phone verification removed"};
+ const labels={sign_in:"Successful sign-in",account_created:"Account created",email_verified:"Email verified",email_unverified:"Email verification removed",email_changed:"Email address changed",phone_verified:"Phone verified",phone_unverified:"Phone verification removed",seller_kyc_submitted:"Seller identity submitted",seller_kyc_status_changed:"Seller identity review updated",seller_kyc_resubmitted:"Seller identity resubmitted"};
  host.innerHTML=(data||[]).length?(data||[]).map(x=>"<div style='padding:8px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(labels[x.event_type]||x.event_type)+"</b><div class='muted'>"+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join(""):"No recent activity recorded yet.";
 }
 async function loadMyProfileHistory(){
