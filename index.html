@@ -940,13 +940,17 @@ async function reviewSellerKyc(userId,status){
  const note=document.getElementById("kyc-admin-note-"+userId)?.value.trim()||"";
  if(!["under_review","approved","rejected"].includes(status))return;
  if(status==="rejected"&&note.length<5){alert("Add a reason before rejecting.");return}
- const {error}=await db.from("shopnova_seller_kyc").update({status,admin_note:note||null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("user_id",userId);
- if(error){alert(error.message);return}
- if(status==="approved"){
-  const {error:sellerError}=await db.from("shopnova_sellers").update({status:"approved",updated_at:new Date().toISOString()}).eq("user_id",userId);
-  if(sellerError){alert("KYC saved but seller approval failed: "+sellerError.message);return}
+ const buttons=[...document.querySelectorAll("#sellerKycReview button")];
+ buttons.forEach(button=>button.disabled=true);
+ try{
+  const {data,error}=await db.rpc("bazarika_review_seller_kyc",{p_user_id:userId,p_status:status,p_admin_note:note||null});
+  if(error)throw error;
+  if(!data?.success)throw new Error("The review could not be confirmed.");
+  toast("Verification updated");adminTab("sellers");
+ }catch(error){
+  alert("Verification update failed: "+error.message);
+  buttons.forEach(button=>button.disabled=false);
  }
- toast("Verification updated");adminTab("sellers");
 }
 async function loadSellerKycAdmin(){
  if(user?.app_metadata?.role!=="admin"){alert("Admin access required.");return}
