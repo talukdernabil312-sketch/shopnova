@@ -892,7 +892,7 @@ async function openSeller(){
  modal(`<h2>Apply to become a seller</h2><p class="muted">Your store will be reviewed by Bazarika before you can publish products.</p><div class="field"><label>Store name</label><input id="sName" maxlength="80" placeholder="Your store name"></div><div class="field"><label>Phone number</label><input id="sPhone" maxlength="20" placeholder="01XXXXXXXXX"></div><div class="field"><label>Store description</label><textarea id="sDesc" maxlength="500" placeholder="What will you sell?"></textarea></div><button class="primary" style="width:100%" onclick="submitSellerApplication()">Submit application</button>`);
 }
 async function openSellerKyc(){
- const {data,error}=await db.from("shopnova_seller_kyc").select("status,admin_note,submitted_at").eq("user_id",user.id).maybeSingle();
+ const {data,error}=await db.from("shopnova_seller_kyc").select("status,admin_note,submitted_at,legal_name,business_type,business_address").eq("user_id",user.id).maybeSingle();
  if(error){alert("Verification status could not be loaded: "+error.message);return}
  const isResubmission=data?.status==="rejected";
  if(data&&!isResubmission){modal("<h2>Seller identity verification</h2><div class='notice'>Your verification status: <b>"+escapeHTML(data.status)+"</b></div>"+(data.admin_note?"<p>Admin note: "+escapeHTML(data.admin_note)+"</p>":"")+"<p class='muted'>Submitted: "+new Date(data.submitted_at).toLocaleString()+"</p>");return}
