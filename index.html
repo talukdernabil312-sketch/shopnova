@@ -91,6 +91,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <script>
 const CONFIG={SUPABASE_URL:"https://dqijdkmobvcjojckgbvg.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_gg5mCVIZyyXmIntU7DsSQQ_tbhK68tN"};
 let customerOrderCache=[];
+let notificationChannel=null;
 let db=null,user=null,products=[],activeCategory="All",cart=JSON.parse(localStorage.getItem("shopnova_cart")||"[]"),wishlistIds=new Set(),recentlyViewedIds=(()=>{try{return JSON.parse(localStorage.getItem("shopnova_recently_viewed")||"[]").slice(0,8)}catch(e){return []}})(),compareProductIds=(()=>{try{return JSON.parse(localStorage.getItem("shopnova_compare")||"[]").slice(0,3)}catch(e){return []}})()
 const demoProducts=[
 {id:"d1",name:"Wireless Bluetooth Headphones",category:"Electronics",price:1850,stock:18,emoji:"🎧",description:"Comfortable wireless sound for everyday use."},
@@ -104,7 +105,7 @@ const demoProducts=[
 ];
 function money(n){return "৳"+Number(n||0).toLocaleString("en-BD")}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();refreshNotificationCount();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount();refreshNotificationCount();if(user)loadWishlistIds()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
+function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();if(user)loadWishlistIds()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
 async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,category_id,seller_id,is_featured,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("ShopNova products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
 function renderCategories(){let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="cat ${activeCategory===c?"active":""}" onclick="activeCategory='${escapeHTML(c)}';renderCategories();renderProducts()">${escapeHTML(c)}</button>`).join("")}
 async function loadWishlistIds(){
@@ -196,6 +197,23 @@ function openCart(){let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<h2>Y
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){modal(`<h2>Welcome to ShopNova</h2><div class="muted">Sign in or create your customer account.</div><div class="field"><label>Email</label><input id="authEmail" type="email" placeholder="you@example.com"></div><div class="field"><label>Password</label><input id="authPass" type="password" placeholder="At least 6 characters"></div><div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div><div id="authMsg" class="muted" style="margin-top:12px"></div>`)}
 async function auth(mode){let email=document.getElementById("authEmail").value,password=document.getElementById("authPass").value,msg=document.getElementById("authMsg");if(!db){msg.textContent="Demo mode only. Configure Supabase in public/app.js (this starter currently has no real accounts).";return}let r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});msg.textContent=r.error?.message||(mode==="signup"?"Check your email to confirm your account.":"Signed in successfully.");if(!r.error&&mode==="signin"){user=r.data.user;refreshAccount();setTimeout(closeModal,700)}}
+function bindNotificationRealtime(){
+ if(!db)return;
+ if(notificationChannel){db.removeChannel(notificationChannel);notificationChannel=null;}
+ if(!user)return;
+ const activeUserId=user.id;
+ notificationChannel=db.channel("shopnova-notifications-"+activeUserId)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"shopnova_notifications",filter:"user_id=eq."+activeUserId},payload=>{
+   if(user?.id!==activeUserId)return;
+   refreshNotificationCount();
+   const row=payload.new||{};
+   const badge=document.getElementById("notificationCount");
+   if(badge&&row.is_read===false){
+    badge.setAttribute("aria-label","Unread notifications available");
+    badge.title="You have a new ShopNova notification";
+   }
+  }).subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("ShopNova notification live updates:",status)});
+}
 async function refreshNotificationCount(){
  const el=document.getElementById("notificationCount");if(!el)return;
  if(!db||!user){el.textContent="0";return}
