@@ -1112,8 +1112,9 @@ async function sellerUpdateProduct(id){
  try{
   const imageInput=document.getElementById("seImageFile");
   let existingGallery=[];try{existingGallery=JSON.parse(imageInput?.dataset.existingGallery||"[]")}catch(e){existingGallery=[]}
+  const selectedImageCount=document.getElementById("seImageFile")?.files?.length||0;
+  if(existingGallery.length+selectedImageCount>8)throw new Error("A product can have up to 8 gallery images.");
   const uploadedImages=await uploadBazarikaProductImages("seImageFile");
-  if(existingGallery.length+uploadedImages.length>8)throw new Error("A product can have up to 8 gallery images.");
   const gallery_images=[...existingGallery,...uploadedImages];
   const changes={name,price,compare_at_price,sku:val("seSku")||null,stock_quantity,description,brand:val("seBrand")||null,model:val("seModel")||null,condition:val("seCondition"),warranty:val("seWarranty")||null,origin_country:val("seOrigin")||null,specifications,return_policy:val("seReturn")||null,shipping_info:val("seShipping")||null,gallery_images};
   if(uploadedImages.length&&!existingGallery.length)changes.image_url=uploadedImages[0];
