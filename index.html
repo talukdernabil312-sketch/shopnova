@@ -461,7 +461,7 @@ async function openCustomerAccount(){
  <div class="muted" style="margin:6px 0 14px">Use an authenticator app such as Google Authenticator or Microsoft Authenticator. The Security Center shows whether a verified authenticator is enabled.</div>
  <div class="muted" style="margin:6px 0 14px">Use an authenticator app such as Google Authenticator or Microsoft Authenticator.</div>
  <div class="muted" style="margin:8px 0 14px">If you cannot sign in, use “Forgot password?” on the login screen. Never share a reset link or OTP with anyone.</div>
- <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" onclick="signOutOtherBazarikaSessions()">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and asks Supabase Auth to revoke other sessions for this account.</div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
+ <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" id="logoutOtherDevicesBtn" onclick="signOutOtherBazarikaSessions()">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and revokes refresh-token sessions on other devices. Previously issued access tokens may remain valid until their short expiry.</div><div id="logoutOtherDevicesStatus" class="muted" role="status" aria-live="polite" style="margin-bottom:8px"></div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}
  <div class="section-head"><div><h2>Privacy & account deletion</h2><div class="muted">Request closure of your Bazarika account</div></div></div>
@@ -637,11 +637,26 @@ async function saveBazarikaPasswordChange(){
 }
 async function signOutOtherBazarikaSessions(){
  if(!user||!db){alert("Please sign in first.");return}
+ const button=document.getElementById("logoutOtherDevicesBtn");
+ const status=document.getElementById("logoutOtherDevicesStatus");
+ if(button?.disabled)return;
  if(!confirm("Log out this account from all other devices? Your current device will stay signed in."))return;
- const {error}=await db.auth.signOut({scope:"others"});
- if(error){alert("Other sessions could not be revoked: "+error.message);return}
- toast("Other device sessions have been signed out");
- await loadMyDevices();
+ if(button)button.disabled=true;
+ if(status)status.textContent="Revoking other device sessions…";
+ try{
+  const {error}=await db.auth.signOut({scope:"others"});
+  if(error){
+   if(status)status.textContent="Other device sessions could not be revoked. Please refresh and try again.";
+   return;
+  }
+  if(status)status.textContent="Other refresh-token sessions have been revoked. Existing access tokens may remain valid until they expire.";
+  toast("Other device sessions have been signed out");
+  await loadMyDevices();
+ }catch(_){
+  if(status)status.textContent="Could not confirm session revocation. Refresh the page and check active devices.";
+ }finally{
+  if(button)button.disabled=false;
+ }
 }
 async function loadMyLoginHistory(){
  const host=document.getElementById("myLoginHistory");if(!host||!user)return;
