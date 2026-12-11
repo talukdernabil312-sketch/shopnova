@@ -95,6 +95,12 @@ Deno.serve(async (req: Request) => {
   const { data: address } = await admin.from("addresses").select("recipient_name,phone,address_line,area,city").eq("id", order.address_id).eq("user_id", userData.user.id).maybeSingle();
   if (!address?.recipient_name || !address?.phone || !userData.user.email) return reply({ error: "A valid customer name, email and delivery phone are required for online payment" }, 400);
 
+  const { data: previousPending } = await admin.from("payments").select("id,created_at").eq("order_id", order.id).eq("provider", "sslcommerz").eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (previousPending) {
+    const ageMs = Date.now() - new Date(previousPending.created_at).getTime();
+    if (ageMs < 30 * 60 * 1000) return reply({ error: "A payment session is already pending for this order. Please wait or check My Orders before retrying." }, 409);
+    await admin.from("payments").update({ status: "failed", updated_at: new Date().toISOString(), metadata: { expired_session: true } }).eq("id", previousPending.id).eq("status", "pending");
+  }
   const tranId = "SN" + crypto.randomUUID().replaceAll("-", "").slice(0, 28);
   const { data: payment, error: insertError } = await admin.from("payments").insert({
     order_id: order.id, provider: "sslcommerz", provider_reference: tranId, amount,
