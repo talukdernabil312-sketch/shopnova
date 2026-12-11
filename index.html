@@ -264,14 +264,32 @@ async function sendPasswordRecovery(){
  try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){msg.textContent='Could not send reset email. Please try later.';return}msg.textContent='If this email is registered, a reset link will arrive shortly. Check inbox and spam.'}
  catch(e){msg.textContent='Could not send reset email. Please try later.'}finally{if(button)button.disabled=false}
 }
+let bazarikaRecoveryUpdateInProgress=false;
 function openPasswordUpdate(){
- modal('<h2>Create a new password</h2><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" onclick="saveRecoveredPassword()">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
+ bazarikaRecoveryUpdateInProgress=true;
+ modal('<h2>Create a new password</h2><p class="muted">Use a password you do not use on other websites.</p><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" id="recoveryPasswordSaveBtn" onclick="saveRecoveredPassword()">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 async function saveRecoveredPassword(){
  const p=document.getElementById('newAccountPassword')?.value||'',q=document.getElementById('confirmAccountPassword')?.value||'',m=document.getElementById('passwordUpdateMsg');
- if(p.length<10){m.textContent='Use at least 10 characters.';return}if(p!==q){m.textContent='Passwords do not match.';return}
- const b=document.querySelector('#modal .primary');if(b)b.disabled=true;
- try{const {error}=await db.auth.updateUser({password:p});if(error){m.textContent='Could not update password. Request a new reset link.';return}m.textContent='Password updated successfully.';setTimeout(closeModal,1200)}catch(e){m.textContent='Could not update password. Please try again.'}finally{if(b)b.disabled=false}
+ if(!db||!user||!bazarikaRecoveryUpdateInProgress){if(m)m.textContent='Open a valid password reset link before changing your password.';return}
+ if(p.length<10||p.length>128){m.textContent='Use a password between 10 and 128 characters.';return}
+ if(p!==q){m.textContent='Passwords do not match.';return}
+ const b=document.getElementById('recoveryPasswordSaveBtn');if(b?.disabled)return;
+ if(b)b.disabled=true;
+ try{
+  const {error}=await db.auth.updateUser({password:p});
+  if(error){m.textContent='Could not update password. Request a new reset link and try again.';return}
+  bazarikaRecoveryUpdateInProgress=false;
+  m.textContent='Password updated. Securing other active sessions…';
+  const revoke=await db.auth.signOut({scope:'others'});
+  if(revoke.error){
+   m.textContent='Password updated, but other sessions could not be revoked. Review your active devices and sign out any you do not recognize.';
+   return;
+  }
+  m.textContent='Password updated. Other refresh-token sessions have been signed out. Existing access tokens may remain valid until they expire.';
+  setTimeout(closeModal,2600);
+ }catch(e){m.textContent='Could not complete password recovery. Please try again.'}
+ finally{if(b)b.disabled=false}
 }
 async function auth(mode){
  const email=document.getElementById("authEmail").value.trim();
