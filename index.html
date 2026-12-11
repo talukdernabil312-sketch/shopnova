@@ -1563,7 +1563,7 @@ async function adminTab(which,existing){
   if(!host)return;
   if(error){host.innerHTML='<div class="notice danger">Delivery disputes could not be loaded: '+escapeHTML(error.message)+'</div>';return}
   const ids=(rows||[]).map(o=>o.id);
-  const {data:events,eventError}=ids.length?await db.from('shopnova_customer_delivery_events').select('order_id,event_type,actor_user_id,note,created_at').in('order_id',ids).order('created_at',{ascending:false}):{data:[],error:null};
+  const {data:events,error:eventError}=ids.length?await db.from('shopnova_customer_delivery_events').select('order_id,event_type,actor_user_id,note,created_at').in('order_id',ids).order('created_at',{ascending:false}):{data:[],error:null};
   const grouped={};
   for(const ev of (events||[])){(grouped[ev.order_id]||(grouped[ev.order_id]=[])).push(ev)}
   host.innerHTML=(rows||[]).map(o=>{
