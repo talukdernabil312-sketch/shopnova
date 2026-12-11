@@ -148,6 +148,31 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,syste
 @media(max-width:900px){.shopfilters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){#products>.section-head{align-items:flex-start;flex-direction:column}.shopfilters{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px;gap:9px}.shopfilters .filterreset{grid-column:1/-1}#productGrid{gap:10px}#productGrid>.card{border-radius:14px}#productGrid>.card .pbody{padding:10px}#productGrid>.card .pname{font-size:12px;min-height:34px}#productGrid>.card .price{font-size:16px}#accountPanel .tabbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#accountPanel .tabbar button{font-size:11px;padding:8px 6px}}
 
+/* A.R.T seller storefront and merchant workspace finish */
+#modalContent .seller-store-heading{position:relative;overflow:hidden;min-height:92px;padding:20px 22px;margin:-2px 0 20px;border-radius:18px;background:radial-gradient(circle at 88% 10%,rgba(255,139,61,.22),transparent 30%),linear-gradient(115deg,#101b3d,#1e4b9d);box-shadow:0 12px 28px rgba(16,27,61,.15)}
+#modalContent .seller-store-heading:after{content:"ALL RETAIL TOGETHER";display:block;position:absolute;right:18px;bottom:12px;color:rgba(255,255,255,.34);font-size:9px;font-weight:850;letter-spacing:1.6px}
+#modalContent .seller-store-heading .seller-store-mark{width:50px;height:50px;border-radius:15px;box-shadow:0 6px 16px rgba(0,0,0,.15)}
+#modalContent .seller-store-heading p{font-size:12px;letter-spacing:.15px}
+#modalContent .seller-store-heading h2{font-size:23px;letter-spacing:-.6px}
+#modalContent .grid:has(>.card){gap:13px}
+#modalContent .grid>.card{overflow:hidden;border:1px solid #e4eaf4;border-radius:15px;background:#fff;box-shadow:0 5px 17px rgba(16,27,61,.045);transition:transform .18s,box-shadow .18s}
+#modalContent .grid>.card:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(16,27,61,.10)}
+#modalContent .grid>.card .photo{background:#f0f4fc}
+#modalContent .grid>.card .pbody{padding:12px}
+#modalContent .grid>.card .pname{font-weight:750;color:#17264c;line-height:1.4}
+#modalContent .grid>.card .price{font-size:18px;font-weight:850;color:#101b3d}
+#modalContent .grid>.card .add{width:100%;margin-top:8px;background:linear-gradient(110deg,#246bff,#174fca);color:#fff;border-radius:10px;font-weight:800;min-height:40px}
+#modalContent .grid>.card .add:disabled{background:#e9edf5;color:#9aa5ba}
+#modalContent .seller-store-heading+.empty{padding:34px 16px;border:1px dashed #cbd7eb;border-radius:16px;background:#f8faff;text-align:center;color:#63718e}
+#modalContent .seller-store-heading+.grid{margin-top:4px}
+#modalContent .adminstats{gap:12px}
+#modalContent .adminstats .stat{border-radius:15px;padding:15px;background:linear-gradient(145deg,#fff,#f4f7ff)}
+#modalContent .adminstats .stat b{font-size:24px;color:#174fca}
+#modalContent .tablewrap{border-radius:14px;overflow:auto;border:1px solid #e5eaf4}
+#modalContent .tablewrap table{border:0;border-radius:0}
+#modalContent .tablewrap th{white-space:nowrap}
+@media(max-width:560px){#modalContent .seller-store-heading{padding:16px;min-height:82px}#modalContent .seller-store-heading:after{display:none}#modalContent .seller-store-heading h2{font-size:19px}#modalContent .grid:has(>.card){gap:9px}#modalContent .grid>.card .pbody{padding:9px}#modalContent .grid>.card .price{font-size:16px}}
+
 </style>
 </head>
 <body>
