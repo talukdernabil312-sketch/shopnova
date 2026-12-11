@@ -28,7 +28,7 @@
 <div class="section-head"><div><h2>Shop by category</h2><div class="muted">Discover something for every day</div></div></div>
 <div class="cats" id="categories"></div>
 <section id="products"><div class="section-head"><div><h2>Shop products</h2><div class="muted">Discover products from ShopNova sellers</div></div><div class="muted" id="productCount" aria-live="polite"></div></div><div class="shopfilters"><label class="wide">Sort by<select id="sortProducts" onchange="renderProducts()"><option value="newest">Newest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A–Z</option></select></label><label>Minimum price (৳)<input id="minPrice" type="number" min="0" step="1" placeholder="0" oninput="renderProducts()"></label><label>Maximum price (৳)<input id="maxPrice" type="number" min="0" step="1" placeholder="No limit" oninput="renderProducts()"></label><label>Availability<select id="stockFilter" onchange="renderProducts()"><option value="all">All products</option><option value="in">In stock</option><option value="out">Out of stock</option></select></label><label>Listing type<select id="featureFilter" onchange="renderProducts()"><option value="all">All listings</option><option value="featured">Featured only</option></select></label><button class="filterreset" onclick="clearShopFilters()">Reset filters</button></div><div class="resultline" id="resultSummary" aria-live="polite"></div><div class="grid" id="productGrid"></div></section>
-<section class="panel" id="accountPanel"><div class="section-head"><div><h2>Your ShopNova account</h2><div class="muted" id="accountText">Sign in to view your orders and manage your profile.</div></div><button class="primary" onclick="openAuth()">Sign in / Register</button></div><div class="tabbar"><button class="navbtn" onclick="customerOrders()">My orders</button><button class="navbtn" onclick="openSupport()">Customer support</button><button class="navbtn" onclick="openSeller()">Sell on ShopNova</button><button class="navbtn" onclick="sellerDashboard()">Seller dashboard</button></div><div id="sellerStatus" class="muted">Become a seller and reach customers across Bangladesh.</div></section>
+<section class="panel" id="accountPanel"><div class="section-head"><div><h2>Your ShopNova account</h2><div class="muted" id="accountText">Sign in to view your orders and manage your profile.</div></div><button class="primary" onclick="openAuth()">Sign in / Register</button></div><div class="tabbar"><button class="navbtn" onclick="customerOrders()">My orders</button><button class="navbtn" onclick="openCustomerAccount()">Profile & addresses</button><button class="navbtn" onclick="openSupport()">Customer support</button><button class="navbtn" onclick="openSeller()">Sell on ShopNova</button><button class="navbtn" onclick="sellerDashboard()">Seller dashboard</button></div><div id="sellerStatus" class="muted">Become a seller and reach customers across Bangladesh.</div></section>
 <section class="panel hidden" id="adminPanel"><div class="section-head"><div><h2>Owner dashboard</h2><div class="muted">ShopNova management centre</div></div><button class="navbtn" onclick="closeAdmin()">Close</button></div><div id="adminContent"></div></section>
 </main>
 <footer class="footer"><div class="wrap"><div class="logo">Shop<span>Nova</span></div><p>Shopping made simple.</p><small>© <span id="year"></span> ShopNova. Demo storefront — configure Supabase before production use.</small></div></footer>
@@ -155,7 +155,69 @@ async function markAllNotificationsRead(){
  if(error){alert("Could not update notifications: "+error.message);return}
  await refreshNotificationCount();openNotifications();
 }
-async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
+async 
+function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
+async function openCustomerAccount(){
+ if(!user){openAuth();return}
+ const [{data:profile,error:profileError},{data:addresses,error:addressError}]=await Promise.all([
+  db.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
+  db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default,created_at").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false})
+ ]);
+ if(profileError||addressError){alert("Account details could not be loaded: "+(profileError||addressError).message);return}
+ const p=profile||{};
+ modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your ShopNova account.</p>
+ <div class="field"><label>Full name</label><input id="profileFullName" maxlength="120" value="${escapeHTML(p.full_name||"")}" placeholder="Your full name"></div>
+ <div class="field"><label>Phone number</label><input id="profilePhone" maxlength="20" value="${escapeHTML(p.phone||"")}" placeholder="01XXXXXXXXX"></div>
+ <button class="primary" onclick="saveCustomerProfile()">Save profile</button>
+ <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
+ ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}`);
+}
+async function saveCustomerProfile(){
+ const full_name=document.getElementById("profileFullName")?.value.trim()||"",phone=document.getElementById("profilePhone")?.value.trim()||"";
+ if(full_name.length>120||phone.length>20){alert("Please check your name and phone number.");return}
+ const {error}=await db.from("profiles").upsert({id:user.id,full_name:full_name||null,phone:phone||null,updated_at:new Date().toISOString()},{onConflict:"id"});
+ if(error){alert("Profile could not be saved: "+error.message);return}
+ toast("Profile saved");await openCustomerAccount();
+}
+async function customerAddressForm(addressId=null){
+ let a=null;
+ if(addressId){const {data,error}=await db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default").eq("id",addressId).eq("user_id",user.id).maybeSingle();if(error||!data){alert(error?.message||"Address not found.");return}a=data}
+ modal(`<h2>${a?"Edit":"Add"} delivery address</h2>
+ <div class="field"><label>Recipient name</label><input id="addrName" maxlength="120" value="${escapeHTML(a?.recipient_name||"")}"></div>
+ <div class="field"><label>Phone</label><input id="addrPhone" maxlength="20" value="${escapeHTML(a?.phone||"")}" placeholder="01XXXXXXXXX"></div>
+ <div class="field"><label>Address</label><textarea id="addrLine" maxlength="500">${escapeHTML(a?.address_line||"")}</textarea></div>
+ <div class="row"><div class="field"><label>Area / Thana</label><input id="addrArea" maxlength="120" value="${escapeHTML(a?.area||"")}"></div><div class="field"><label>City / District</label><input id="addrCity" maxlength="120" value="${escapeHTML(a?.city||"")}" placeholder="Dhaka"></div></div>
+ <div class="field"><label>Postal code (optional)</label><input id="addrPostal" maxlength="20" value="${escapeHTML(a?.postal_code||"")}"></div>
+ <label style="display:flex;gap:8px;align-items:center"><input id="addrDefault" type="checkbox" ${a?.is_default?"checked":""}> Set as default address</label>
+ <button class="primary" style="margin-top:14px" onclick="saveCustomerAddress(${a?("'"+a.id+"'"):"null"})">Save address</button>`);
+}
+async function saveCustomerAddress(addressId=null){
+ const recipient_name=document.getElementById("addrName")?.value.trim()||"",phone=document.getElementById("addrPhone")?.value.trim()||"",address_line=document.getElementById("addrLine")?.value.trim()||"",area=document.getElementById("addrArea")?.value.trim()||"",city=document.getElementById("addrCity")?.value.trim()||"",postal_code=document.getElementById("addrPostal")?.value.trim()||"",is_default=!!document.getElementById("addrDefault")?.checked;
+ if(!recipient_name||!phone||!address_line||!area||!city){alert("Name, phone, address, area and city are required.");return}
+ if(!/^(?:\\+?8801|01)[3-9]\\d{8}$/.test(phone.replace(/[\\s-]/g,""))){alert("Enter a valid Bangladesh mobile number.");return}
+ if(is_default){const {error}=await db.from("addresses").update({is_default:false,updated_at:new Date().toISOString()}).eq("user_id",user.id);if(error){alert("Could not update default address: "+error.message);return}}
+ const payload={recipient_name,phone,address_line,area,city,postal_code:postal_code||null,country:"Bangladesh",is_default,updated_at:new Date().toISOString()};
+ const result=addressId?await db.from("addresses").update(payload).eq("id",addressId).eq("user_id",user.id):await db.from("addresses").insert({user_id:user.id,...payload});
+ if(result.error){alert("Address could not be saved: "+result.error.message);return}
+ toast("Address saved");await openCustomerAccount();
+}
+async function setDefaultCustomerAddress(addressId){
+ const {error:clearError}=await db.from("addresses").update({is_default:false,updated_at:new Date().toISOString()}).eq("user_id",user.id);
+ if(clearError){alert(clearError.message);return}
+ const {error}=await db.from("addresses").update({is_default:true,updated_at:new Date().toISOString()}).eq("id",addressId).eq("user_id",user.id);
+ if(error){alert("Default address could not be set: "+error.message);return}
+ toast("Default address updated");await openCustomerAccount();
+}
+async function deleteCustomerAddress(addressId){
+ if(!confirm("Delete this saved address? Addresses linked to previous orders cannot be deleted."))return;
+ const {count,error:checkError}=await db.from("orders").select("id",{count:"exact",head:true}).eq("address_id",addressId);
+ if(checkError){alert("Could not verify whether this address is linked to an order: "+checkError.message);return}
+ if(count){alert("This address is linked to "+count+" order(s), so it is protected and cannot be deleted.");return}
+ const {error}=await db.from("addresses").delete().eq("id",addressId).eq("user_id",user.id);
+ if(error){alert("Address could not be deleted: "+error.message);return}
+ toast("Address deleted");await openCustomerAccount();
+}
+
 
 async function createShopNovaDeliveryZone(){
  const zone_name=(document.getElementById("zoneName")?.value||"").trim(),city=(document.getElementById("zoneCity")?.value||"").trim(),area=(document.getElementById("zoneArea")?.value||"").trim(),delivery_fee=Number(document.getElementById("zoneFee")?.value),freeRaw=document.getElementById("zoneFree")?.value,free_delivery_minimum=freeRaw===""?null:Number(freeRaw);
