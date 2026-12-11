@@ -399,7 +399,6 @@ async function openCustomerAccount(){
   db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default,created_at").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false})
  ]);
  if(profileError||addressError){alert("Account details could not be loaded: "+(profileError||addressError).message);return}
- await loadBazarikaAccountDeletionStatus();
  const p=profile||{};
  modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your Bazarika account.</p>
  <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" onclick="resendBazarikaEmailVerification()">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
@@ -420,6 +419,7 @@ async function openCustomerAccount(){
  <div id="accountDeletionStatus" class="panel muted">Loading account deletion request…</div>
  <button class="navbtn" id="requestAccountDeletionBtn" onclick="requestBazarikaAccountDeletion()">Request account deletion</button>
  <div class="muted" style="margin-top:8px">You may cancel a request while it is still pending review.</div>`);
+ await loadBazarikaAccountDeletionStatus();
 }
 function bazarikaSessionKey(){
  let key=sessionStorage.getItem("bazarika_session_key");
