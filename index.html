@@ -500,15 +500,16 @@ async function manageBazarikaMfa(){
  if(error){alert("Two-step verification settings are unavailable.");return}
  const factors=(data?.totp||[]).filter(x=>x.status==="verified");
  const pending=(data?.totp||[]).filter(x=>x.status==="unverified");
- if(factors.length){
-  modal('<h2>Two-step verification enabled</h2><p class="muted">An authenticator app is linked to this account.</p><button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factors[0].id+'\')">Verify before removing</button><div id="mfaManageMsg" class="muted" role="status"></div>');
-  return;
- }
- if(pending.length)await db.auth.mfa.unenroll({factorId:pending[0].id});
- const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"Bazarika authenticator"});
+ if(pending.length){for(const factor of pending)await db.auth.mfa.unenroll({factorId:factor.id})}
+ const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div><button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factor.id+'\')">Verify & remove this factor</button></div>').join("");
+ modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length?'Keep authenticators on separate devices so you have a backup if one is lost.':'Add an authenticator app to protect your account.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" onclick="startBazarikaBackupMfaEnrollment()">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
+}
+async function startBazarikaBackupMfaEnrollment(){
+ if(!user||!db){alert("Please sign in again.");return}
+ const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"Bazarika backup authenticator"});
  if(enrolled.error){alert("Could not start authenticator setup. Please try again.");return}
  const d=enrolled.data;window.bazarikaPendingFactorId=d.id;
- modal('<h2>Set up authenticator</h2><p class="muted">Scan this QR code using your authenticator app. Keep the secret private.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret:</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaMfaEnrollment()">Enable two-step verification</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
+ modal('<h2>Set up backup authenticator</h2><p class="muted">Use a different device or authenticator app from your primary one. Keep this secret private.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret:</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaMfaEnrollment()">Verify & save authenticator</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
 }
 async function verifyBazarikaMfaEnrollment(){
  const code=(document.getElementById("bazarikaMfaEnrollCode")?.value||"").replace(/\D/g,"");
@@ -518,7 +519,7 @@ async function verifyBazarikaMfaEnrollment(){
  if(challenge.error){msg.textContent="Could not start verification. Try again.";return}
  const result=await db.auth.mfa.verify({factorId:window.bazarikaPendingFactorId,challengeId:challenge.data.id,code});
  if(result.error){msg.textContent="Code is incorrect. Please try again.";return}
- window.bazarikaPendingFactorId=null;toast("Two-step verification enabled");closeModal();
+ window.bazarikaPendingFactorId=null;toast("Authenticator verified and added");closeModal();
 }
 async function startBazarikaMfaRecheck(factorId){
  const code=prompt("Enter your current 6-digit authenticator code to continue:");
