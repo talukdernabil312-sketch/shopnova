@@ -279,7 +279,8 @@ async function auth(mode){
  if(!db){msg.textContent="Account service is unavailable. Please refresh and try again.";return}
  if(!email||!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Please enter a valid email address.";return}
  if(mode==="signup"&&name.length<2){document.getElementById("signupNameWrap").style.display="block";msg.textContent="Please enter your full name.";return}
- if(password.length<8){msg.textContent="Password must be at least 8 characters.";return}
+ if(mode==="signup"&&password.length<10){msg.textContent="For a new account, use a password with at least 10 characters.";return}
+ if(mode==="signin"&&password.length<8){msg.textContent="Enter your password (at least 8 characters).";return}
  msg.textContent=mode==="signup"?"Creating your account…":"Signing in…";
  const button=document.querySelector("#modal .primary");
  if(button)button.disabled=true;
