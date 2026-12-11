@@ -133,12 +133,11 @@ function init(){
    db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
    db.auth.getSession().then(({data,error})=>{
     if(error)console.warn("Bazarika session restore:",error.message);
-    user=data?.session?.user||null;
-    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts();if(user)recordBazarikaDeviceSession();
-   }).catch(error=>console.error("Bazarika auth startup:",error));
+    loadProducts();
+    applyBazarikaAuthAssurance(data?.session||null);
+   }).catch(error=>{console.error("Bazarika auth startup:",error);applyBazarikaAuthAssurance(null)});
    db.auth.onAuthStateChange((event,s)=>{
-    user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();
-    if(user){loadWishlistIds();recordBazarikaDeviceSession();}
+    applyBazarikaAuthAssurance(s||null);
     if(event==='PASSWORD_RECOVERY'&&!bazarikaRecoveryUpdateInProgress)openPasswordUpdate();
    });
   }catch(error){
@@ -331,16 +330,7 @@ async function auth(mode){
   if(mode==="signup"){
    msg.textContent="Account created. Please check your email to verify your address before signing in.";
   }else{
-   const factors=await db.auth.mfa.listFactors();
-   if(factors.error){await db.auth.signOut({scope:"local"});pendingBazarikaMfaUser=null;msg.textContent="Additional security verification is temporarily unavailable. Please try signing in again shortly.";return}
-   const verified=(factors.data?.totp||[]).filter(x=>x.status==="verified");
-   if(verified.length){
-    pendingBazarikaMfaUser=r.data.user;
-    const options=verified.map((factor,index)=>'<option value="'+factor.id+'">'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</option>').join("");
-    modal('<h2>Two-step verification</h2><p class="muted">Choose an authenticator you can access, including your backup device.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
-    return;
-   }
-   user=r.data.user;refreshAccount();setTimeout(closeModal,700);
+   msg.textContent="Checking your account security requirements…";
   }
  }catch(error){msg.textContent="Something went wrong. Please try again.";}
  finally{if(button)button.disabled=false}
@@ -546,6 +536,49 @@ async function submitBazarikaEmailChange(){
  finally{if(btn)btn.disabled=false}
 }
 let pendingBazarikaMfaUser=null;
+let bazarikaAuthAssuranceVersion=0;
+function applyBazarikaAuthAssurance(session){
+ const version=++bazarikaAuthAssuranceVersion;
+ if(!session?.user){
+  pendingBazarikaMfaUser=null;user=null;
+  refreshAccount();refreshNotificationCount();bindNotificationRealtime();
+  return;
+ }
+ user=null;
+ refreshAccount();
+ setTimeout(async()=>{
+  if(version!==bazarikaAuthAssuranceVersion||!db)return;
+  try{
+   const {data:aal,error:aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+   if(aalError)throw aalError;
+   if(aal?.nextLevel==="aal2"&&aal.currentLevel!=="aal2"){
+    pendingBazarikaMfaUser=session.user;
+    const {data:factors,error}=await db.auth.mfa.listFactors();
+    if(error)throw error;
+    const verified=(factors?.totp||[]).filter(x=>x.status==="verified");
+    if(!verified.length)throw new Error("Authenticator verification is required");
+    const options=verified.map((factor,index)=>'<option value="'+factor.id+'">'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</option>').join("");
+    bazarikaMfaLoginAttempts=0;
+    modal('<h2>Two-step verification</h2><p class="muted">Verify your authenticator before accessing your account. You may choose your backup authenticator.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
+    return;
+   }
+   pendingBazarikaMfaUser=null;user=session.user;
+   refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadWishlistIds();recordBazarikaDeviceSession();
+  }catch(_){
+   if(version!==bazarikaAuthAssuranceVersion)return;
+   pendingBazarikaMfaUser=session.user;user=null;
+   refreshAccount();refreshNotificationCount();bindNotificationRealtime();
+   modal('<h2>Account security check</h2><p class="muted">We could not complete the sign-in security check. Your account remains locked until verification succeeds.</p><button class="primary" onclick="retryBazarikaAuthAssurance()">Try again</button><div id="bazarikaAuthAssuranceMsg" class="muted" role="status" aria-live="polite"></div>');
+  }
+ },0);
+}
+async function retryBazarikaAuthAssurance(){
+ const msg=document.getElementById("bazarikaAuthAssuranceMsg");
+ if(msg)msg.textContent="Checking…";
+ const {data,error}=await db.auth.getSession();
+ if(error||!data?.session){if(msg)msg.textContent="Please sign in again.";return}
+ applyBazarikaAuthAssurance(data.session);
+}
 let bazarikaMfaLoginAttempts=0;
 let bazarikaMfaLoginBusy=false;
 async function startBazarikaLoginMfaChallenge(){
