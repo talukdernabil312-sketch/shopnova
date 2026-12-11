@@ -1123,12 +1123,13 @@ async function sellerUpdateProduct(id){
  const specifications={};val("seSpecs").split("\n").forEach(line=>{const i=line.indexOf(":");if(i>0){const k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)specifications[k]=v;}});
  if(name.length<3||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){alert("Check product name, price, stock and description.");return}
  if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
+ let productSaved=false,uploadedGallery=[];
  try{
   const {data:currentProduct,error:currentError}=await db.from("products").select("gallery_images,image_url").eq("id",id).eq("seller_id",user.id).single();
   if(currentError)throw currentError;
   const selectedNewPhotos=Array.from(document.getElementById("seImageFile")?.files||[]);
   if(currentSellerEditGallery.length+selectedNewPhotos.length>8)throw new Error("Gallery can contain no more than 8 photos.");
-  const uploadedGallery=await uploadBazarikaProductImages("seImageFile");
+  uploadedGallery=await uploadBazarikaProductImages("seImageFile");
   const mergedGallery=[...new Set([...currentSellerEditGallery,...uploadedGallery])];
   if(mergedGallery.length>8)throw new Error("Gallery can contain no more than 8 photos.");
   if(!mergedGallery.length)throw new Error("Keep at least one product photo.");
@@ -1136,8 +1137,9 @@ async function sellerUpdateProduct(id){
   changes.gallery_images=mergedGallery;changes.image_url=mergedGallery[0];
   const {error}=await db.from("products").update(changes).eq("id",id).eq("seller_id",user.id).eq("is_active",false);
   if(error)throw error;
+  productSaved=true;
   toast("Product changes saved for admin review");await sellerDashboard();
- }catch(e){alert("Product update failed: "+e.message)}
+ }catch(e){if(!productSaved&&uploadedGallery.length)try{await deleteBazarikaProductImages(uploadedGallery)}catch(cleanupError){console.error("Unattached gallery cleanup failed",cleanupError)}alert("Product update failed: "+e.message)}
 }
 async function sellerSaveProduct(){
  const val=id=>document.getElementById(id)?.value?.trim()||"";
@@ -1148,34 +1150,52 @@ async function sellerSaveProduct(){
  if(!name||name.length<3||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){alert("Enter a product name (at least 3 characters), category, valid price, stock and a useful description (at least 20 characters).");return}
  if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
  if(Object.keys(specifications).length>30){alert("Add no more than 30 specification rows.");return}
+ let productSaved=false,uploadedGallery=[];
  try{
-  const uploadedGallery=await uploadBazarikaProductImages("spImageFile"),image_url=uploadedGallery[0]||val("spImage")||null;
+  uploadedGallery=await uploadBazarikaProductImages("spImageFile");
+  const image_url=uploadedGallery[0]||val("spImage")||null;
   if(!image_url)throw new Error("Please add at least one clear product image.");
   const gallery_images=uploadedGallery.length?uploadedGallery:[image_url];
   const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);
   const {error}=await db.from("products").insert({name,slug,category_id,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,description,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,is_active:false,is_featured:false,seller_id:user.id});
   if(error)throw error;
+  productSaved=true;
   closeModal();await loadProducts();toast("Product submitted for admin review");
- }catch(e){alert("Product could not be listed: "+e.message)}
+ }catch(e){if(!productSaved&&uploadedGallery.length)try{await deleteBazarikaProductImages(uploadedGallery)}catch(cleanupError){console.error("Unattached gallery cleanup failed",cleanupError)}alert("Product could not be listed: "+e.message)}
 }
 
 function previewBazarikaGallery(input,targetId){
  const box=document.getElementById(targetId);if(!box)return;box.innerHTML="";
  const files=Array.from(input?.files||[]);files.slice(0,8).forEach(file=>{if(!file.type.startsWith("image/"))return;const img=document.createElement("img");img.alt=file.name;const url=URL.createObjectURL(file);img.src=url;img.onload=()=>URL.revokeObjectURL(url);box.appendChild(img)});
 }
+async function deleteBazarikaProductImages(urls){
+ const prefix="/storage/v1/object/public/shopnova-products/";
+ const paths=(urls||[]).map(url=>{try{const path=new URL(url).pathname,at=path.indexOf(prefix);return at>=0?decodeURIComponent(path.slice(at+prefix.length)):null}catch(_){return null}}).filter(Boolean);
+ if(!paths.length)return;
+ const {error}=await db.storage.from("shopnova-products").remove(paths);
+ if(error)throw error;
+}
 async function uploadBazarikaProductImages(inputId){
  const input=document.getElementById(inputId),files=Array.from(input?.files||[]);
  if(files.length>8)throw new Error("Choose no more than 8 photos.");
- const urls=[];for(const file of files){
+ for(const file of files){
   if(!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type))throw new Error("Use JPG, PNG, WEBP or AVIF images.");
   if(file.size>5*1024*1024)throw new Error("Each image must be 5 MB or smaller.");
-  const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"})[file.type];
-  const path=(user?.id||"admin")+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
-  const {data,error}=await db.storage.from("shopnova-products").upload(path,file,{contentType:file.type,upsert:false});
-  if(error)throw error;
-  const {data:pub}=db.storage.from("shopnova-products").getPublicUrl(data.path);urls.push(pub.publicUrl);
  }
- return urls;
+ const urls=[];
+ try{
+  for(const file of files){
+   const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"})[file.type];
+   const path=(user?.id||"admin")+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+   const {data,error}=await db.storage.from("shopnova-products").upload(path,file,{contentType:file.type,upsert:false});
+   if(error)throw error;
+   const {data:pub}=db.storage.from("shopnova-products").getPublicUrl(data.path);urls.push(pub.publicUrl);
+  }
+  return urls;
+ }catch(error){
+  if(urls.length)try{await deleteBazarikaProductImages(urls)}catch(cleanupError){console.error("Gallery upload cleanup failed",cleanupError)}
+  throw error;
+ }
 }
 async function uploadBazarikaProductImage(inputId){
  const input=document.getElementById(inputId),file=input?.files?.[0];
