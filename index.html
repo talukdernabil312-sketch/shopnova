@@ -21,7 +21,7 @@
  <button class="navbtn" onclick="openWishlist()">♡ Wishlist</button>
  <button class="navbtn" onclick="openAuth()">Account</button>
  <button class="navbtn" onclick="openCart()">Cart <span id="cartCount">0</span></button>
- <button class="primary" onclick="openAdmin()">Admin</button>
+ <button class="primary" id="adminNavBtn" onclick="openAdmin()" style="display:none">Admin</button>
 </div></header>
 <main class="wrap">
 <section class="hero"><div><div class="tag" style="color:#b9b7ff">THE EVERYDAY MARKETPLACE</div><h1>Find your next favourite thing.</h1><p>Great finds. Fair prices. A smoother way to shop.</p><button class="primary" onclick="document.getElementById('products').scrollIntoView({behavior:'smooth'})">Explore products →</button></div><div class="hero-art">🛍️</div></section>
@@ -112,7 +112,7 @@ async function markAllNotificationsRead(){
  if(error){alert("Could not update notifications: "+error.message);return}
  await refreshNotificationCount();openNotifications();
 }
-async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile."}
+async function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
 
 async function createShopNovaDeliveryZone(){
  const zone_name=(document.getElementById("zoneName")?.value||"").trim(),city=(document.getElementById("zoneCity")?.value||"").trim(),area=(document.getElementById("zoneArea")?.value||"").trim(),delivery_fee=Number(document.getElementById("zoneFee")?.value),freeRaw=document.getElementById("zoneFree")?.value,free_delivery_minimum=freeRaw===""?null:Number(freeRaw);
