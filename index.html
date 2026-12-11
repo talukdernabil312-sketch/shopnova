@@ -1502,7 +1502,7 @@ async function submitSellerKyc(){
  const legal_name=document.getElementById("kycLegalName")?.value.trim()||"";
  const business_type=document.getElementById("kycBusinessType")?.value||"individual";
  const business_address=document.getElementById("kycAddress")?.value.trim()||"";
- const nid_last4=(document.getElementById("kycNidLast4")?.value||"").replace(/\D/g,"");
+ const nid_number=(document.getElementById("kycNidNumber")?.value||"").replace(/\D/g,"");
  const nidFile=document.getElementById("kycNidFile")?.files?.[0],tradeFile=document.getElementById("kycTradeFile")?.files?.[0];
  if(legal_name.length<2||!business_address||nid_last4.length!==4||!nidFile){msg.textContent="Complete required fields and attach your ID document.";return}
  const button=document.querySelector("#modal .primary");if(button)button.disabled=true;msg.textContent="Uploading securely…";
