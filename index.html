@@ -250,7 +250,6 @@ async function markAllNotificationsRead(){
  if(error){alert("Could not update notifications: "+error.message);return}
  await refreshNotificationCount();openNotifications();
 }
-async 
 function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?"Signed in to ShopNova":"Sign in to view your orders and manage your profile.";let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
 async function openCustomerAccount(){
  if(!user){openAuth();return}
