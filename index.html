@@ -558,14 +558,14 @@ async function submitSellerApplication(){
  closeModal();document.getElementById("sellerStatus").textContent="Application submitted. ShopNova admin approval is required.";toast("Seller application submitted");
 }
 async 
-async function saveSellerStock(productId){
+async async function saveSellerStock(productId){
  const input=document.getElementById("sellerStock-"+productId),value=Number(input?.value);
  if(!input||!Number.isInteger(value)||value<0||value>1000000){alert("Enter a whole stock quantity from 0 to 1,000,000.");return}
  const {error}=await db.rpc("shopnova_seller_update_inventory",{p_product_id:productId,p_stock_quantity:value});
  if(error){alert("Stock could not be updated: "+error.message);return}
  toast("Inventory updated");await sellerDashboard();
 }
-function sellerDashboard(){
+async function sellerDashboard(){
  if(!user){openAuth();return}
  const {data:seller,error}=await db.from("shopnova_sellers").select("store_name,status").eq("user_id",user.id).maybeSingle();
  if(error){alert(error.message);return}
@@ -583,9 +583,24 @@ function sellerDashboard(){
  const gross=delivered.reduce((a,x)=>a+Number(x.seller_net_amount||0),0);
  const reserved=(payouts||[]).filter(x=>["pending","approved","paid"].includes(x.status)).reduce((a,x)=>a+Number(x.amount||0),0);
  const available=Math.max(0,gross-reserved);
+ const orderRows=sellerOrders||[];
+ const uniqueOrders=new Set(orderRows.map(x=>x.order_id));
+ const deliveredRows=orderRows.filter(x=>x.orders?.status==="delivered");
+ const openRows=orderRows.filter(x=>!["delivered","cancelled"].includes(x.orders?.status));
+ const cancelledRows=orderRows.filter(x=>x.orders?.status==="cancelled");
+ const productPerformance=Object.values(orderRows.reduce((acc,x)=>{
+  const key=x.product_name||"Unnamed product";
+  if(!acc[key])acc[key]={name:key,units:0,orders:new Set(),sales:0};
+  acc[key].units+=Number(x.quantity||0);acc[key].orders.add(x.order_id);
+  if(x.orders?.status!=="cancelled")acc[key].sales+=Number(x.line_total||0);
+  return acc;
+ },{})).sort((a,b)=>b.units-a.units).slice(0,5);
+ const maxUnits=Math.max(1,...productPerformance.map(x=>x.units));
  modal(`<h2>Seller dashboard</h2><p class="muted">${escapeHTML(seller.store_name)} · Approved seller</p>
  <div class="adminstats"><div class="stat"><span class="muted">Delivered seller earnings</span><b>${money(gross)}</b></div><div class="stat"><span class="muted">Paid / reserved payouts</span><b>${money(reserved)}</b></div><div class="stat"><span class="muted">Available balance</span><b>${money(available)}</b></div></div>
  <p class="muted">Only delivered orders are counted. Platform commission is already deducted from seller earnings.</p>
+ <h3>Sales & order analytics</h3><div class="adminstats"><div class="stat"><span class="muted">Unique orders</span><b>${uniqueOrders.size}</b></div><div class="stat"><span class="muted">Delivered items</span><b>${deliveredRows.reduce((n,x)=>n+Number(x.quantity||0),0)}</b></div><div class="stat"><span class="muted">In progress</span><b>${openRows.length}</b></div><div class="stat"><span class="muted">Cancelled items</span><b>${cancelledRows.reduce((n,x)=>n+Number(x.quantity||0),0)}</b></div></div>
+ <h3>Top products by units sold</h3><div class="panel" style="padding:14px">${productPerformance.length?productPerformance.map(p=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:12px"><b>${escapeHTML(p.name)}</b><span>${p.units} units</span></div><div style="height:8px;background:var(--line,#e5e7eb);border-radius:99px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${Math.max(4,p.units/maxUnits*100)}%;background:var(--primary,#2563eb);border-radius:99px"></div></div><small class="muted">${p.orders.size} orders · ${money(p.sales)} non-cancelled item sales</small></div>`).join(""):"<p class='muted'>Product performance will appear when customers place orders.</p>"}</div>
  <button class="primary" onclick="sellerPayoutForm(${available})" ${available<=0?"disabled":""}>Request payout</button>
  <h3>Inventory overview</h3><div class="adminstats"><div class="stat"><span class="muted">Total products</span><b>${(items||[]).length}</b></div><div class="stat"><span class="muted">Out of stock</span><b>${(items||[]).filter(p=>Number(p.stock_quantity)<=0).length}</b></div><div class="stat"><span class="muted">Low stock (1–5)</span><b>${(items||[]).filter(p=>Number(p.stock_quantity)>0&&Number(p.stock_quantity)<=5).length}</b></div></div><h3>My products & inventory</h3><button class="navbtn" onclick="sellerAddProductForm()">Add a product</button><p class="muted">Update stock quantities for your own listings. Published status and featured placement remain controlled by ShopNova admin.</p><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Live</th><th>Inventory action</th></tr></thead><tbody>${(items||[]).map(p=>`<tr><td>${escapeHTML(p.name)}</td><td>${money(p.price)}</td><td>${Number(p.stock_quantity)<=0?"Out of stock":Number(p.stock_quantity)<=5?"Low: ":""}${p.stock_quantity}</td><td>${p.is_active?"Published":"Pending review"}</td><td><input type="number" min="0" max="1000000" step="1" id="sellerStock-${p.id}" value="${p.stock_quantity}" style="width:85px"><button class="navbtn" onclick="saveSellerStock(&quot;${p.id}&quot;)">Save stock</button>${!p.is_active?` <button class="navbtn" onclick="sellerEditProduct(&quot;${p.id}&quot;)">Edit listing</button>`:""}</td></tr>`).join("")||"<tr><td colspan='5'>No products yet.</td></tr>"}</tbody></table></div>
  <h3>Customer orders for my products</h3><p class="muted">Update only your own product's preparation and handover status. Final delivery is managed by ShopNova.</p><div class="tablewrap"><table><thead><tr><th>Order</th><th>Product</th><th>Qty</th><th>Line total</th><th>Order status</th><th>Your fulfilment</th><th>Action</th></tr></thead><tbody>${(sellerOrders||[]).map(x=>{const fs=x.shopnova_seller_fulfillments?.status||"pending";const next=({pending:["accepted","rejected"],accepted:["preparing"],preparing:["ready_for_pickup"],ready_for_pickup:["handed_to_courier"],handed_to_courier:[],rejected:[]})[fs]||[];return `<tr><td>${escapeHTML(x.orders?.order_number||String(x.order_id).slice(0,8))}</td><td>${escapeHTML(x.product_name)}</td><td>${x.quantity}</td><td>${money(x.line_total)}</td><td>${escapeHTML(x.orders?.status||"")}</td><td>${escapeHTML(fs.replaceAll("_"," "))}</td><td>${next.length?`<select id="fulfillmentStatus-${x.id}">${next.map(st=>`<option value="${st}">${st.replaceAll("_"," ")}</option>`).join("")}</select> <button class="navbtn" onclick="updateSellerFulfillment('${x.id}')">Save</button>`:"—"}</td></tr>`}).join("")||"<tr><td colspan='7'>No customer orders yet.</td></tr>"}</tbody></table></div>
