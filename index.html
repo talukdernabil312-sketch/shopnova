@@ -1214,30 +1214,13 @@ async function adminTab(which,existing){
   if(error){body.textContent=error.message;return}
   body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Order / Customer</th><th>Reason / Details</th><th>Amount</th><th>Status</th><th>Admin action</th></tr></thead><tbody>'+(data||[]).map(r=>'<tr><td>'+escapeHTML(r.orders?.order_number||String(r.order_id).slice(0,8))+'<br><small>'+escapeHTML(String(r.user_id).slice(0,8))+'</small></td><td>'+escapeHTML(r.reason)+'<br>'+escapeHTML(r.customer_note||'')+'</td><td>'+money(r.orders?.total_amount||0)+'</td><td>'+escapeHTML(r.status)+(r.status==='refunded'?' · '+money(r.refund_amount):'')+'</td><td>'+(r.status==='requested'?'<button onclick="reviewReturnRequest(\''+r.id+'\',\'approved\')">Approve</button> <button onclick="reviewReturnRequest(\''+r.id+'\',\'rejected\')">Reject</button>':r.status==='approved'?'<button onclick="reviewReturnRequest(\''+r.id+'\',\'received\')">Mark received</button> <button onclick="reviewReturnRequest(\''+r.id+'\',\'rejected\')">Reject</button>':r.status==='received'?'<button onclick="reviewReturnRequest(\''+r.id+'\',\'refunded\')">Record manual refund</button>':'—')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">Refunds are recorded only after the admin has manually sent the money to the customer.</p>';
  }else if(which==='finance'){
-  const [{data:items,error:ie},{data:payouts,error:pe},{data:sellers,error:se}]=await Promise.all([
-   db.from('order_items').select('seller_id,line_total,platform_commission,seller_net_amount,quantity,orders!inner(status,payment_status,created_at)').order('created_at',{ascending:false}).limit(5000),
-   db.from('shopnova_payout_requests').select('seller_id,amount,status,created_at').order('created_at',{ascending:false}).limit(5000),
-   db.from('shopnova_sellers').select('user_id,store_name,status').order('store_name')
-  ]);
-  if(ie||pe||se){body.textContent='Finance data could not be loaded: '+(ie||pe||se).message;return}
-  const delivered=(items||[]).filter(x=>x.orders?.status==='delivered');
-  const active=(items||[]).filter(x=>!['delivered','cancelled'].includes(x.orders?.status));
-  const cancelled=(items||[]).filter(x=>x.orders?.status==='cancelled');
-  const commissionEarned=delivered.reduce((n,x)=>n+Number(x.platform_commission||0),0);
-  const commissionPending=active.reduce((n,x)=>n+Number(x.platform_commission||0),0);
-  const sellerDelivered=delivered.reduce((n,x)=>n+Number(x.seller_net_amount||0),0);
-  const paidOut=(payouts||[]).filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0);
-  const payoutReserved=(payouts||[]).filter(x=>['pending','approved'].includes(x.status)).reduce((n,x)=>n+Number(x.amount||0),0);
-  const payoutRejected=(payouts||[]).filter(x=>x.status==='rejected').reduce((n,x)=>n+Number(x.amount||0),0);
-  const sellerRows=(sellers||[]).map(seller=>{
-   const si=(items||[]).filter(x=>x.seller_id===seller.user_id);
-   const sp=(payouts||[]).filter(x=>x.seller_id===seller.user_id);
-   const commission=si.filter(x=>x.orders?.status==='delivered').reduce((n,x)=>n+Number(x.platform_commission||0),0);
-   const earned=si.filter(x=>x.orders?.status==='delivered').reduce((n,x)=>n+Number(x.seller_net_amount||0),0);
-   const reserved=sp.filter(x=>['pending','approved','paid'].includes(x.status)).reduce((n,x)=>n+Number(x.amount||0),0);
-   return {seller,commission,earned,paid:sp.filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0),reserved,available:Math.max(0,earned-reserved)};
-  });
-  body.innerHTML='<p class="muted">Figures are calculated from stored order-item commission and seller-net amounts. Delivered orders count as earned; open orders are shown separately. This dashboard does not initiate payments.</p><div class="adminstats"><div class="stat"><span class="muted">Platform commission · delivered</span><b>'+money(commissionEarned)+'</b></div><div class="stat"><span class="muted">Potential commission · open orders</span><b>'+money(commissionPending)+'</b></div><div class="stat"><span class="muted">Seller earnings · delivered</span><b>'+money(sellerDelivered)+'</b></div><div class="stat"><span class="muted">Seller payouts · paid</span><b>'+money(paidOut)+'</b></div><div class="stat"><span class="muted">Payouts pending / approved</span><b>'+money(payoutReserved)+'</b></div><div class="stat"><span class="muted">Cancelled item commission excluded</span><b>'+money(cancelled.reduce((n,x)=>n+Number(x.platform_commission||0),0))+'</b></div></div><h3>Seller earnings & commission</h3><div class="tablewrap"><table><thead><tr><th>Seller / Store</th><th>Status</th><th>Commission earned</th><th>Seller net earned</th><th>Paid out</th><th>Reserved</th><th>Available*</th></tr></thead><tbody>'+sellerRows.map(x=>'<tr><td>'+escapeHTML(x.seller.store_name)+'<br><small>'+escapeHTML(String(x.seller.user_id).slice(0,8))+'</small></td><td>'+escapeHTML(x.seller.status)+'</td><td>'+money(x.commission)+'</td><td>'+money(x.earned)+'</td><td>'+money(x.paid)+'</td><td>'+money(x.reserved)+'</td><td><b>'+money(x.available)+'</b></td></tr>').join('')+'</tbody></table></div><p class="muted">*Available is an indicative balance based on delivered seller earnings minus pending, approved and paid payout requests. Rejected requests are excluded. It is not a bank balance or automatic settlement.</p><p class="muted">Rejected payout requests total: '+money(payoutRejected)+'. Cancelled items are excluded from earned commission.</p><button class="navbtn" onclick="adminTab(\'payouts\')">Review payout requests</button>';
+  body.innerHTML='<h3>Financial Reconciliation · BDT</h3><p class="muted">Immutable ledger-based financial report. Sale, refund adjustment and confirmed payout entries are reconciled separately. Pending and approved payouts are shown as reservations, not completed transfers.</p><button class="navbtn" onclick="adminTab(\'finance\')">Refresh reconciliation</button><div id="ownerFinancialReport"><div class="notice">Loading financial ledger…</div></div>';
+  const host=document.getElementById('ownerFinancialReport');
+  const {data,error}=await db.rpc('bazarika_owner_financial_reconciliation');
+  if(!host)return;
+  if(error){host.innerHTML='<div class="notice danger">Financial reconciliation could not be loaded. Verify owner access and MFA, then retry.</div>';return}
+  const report=data||{},totals=report.totals||{},sellers=Array.isArray(report.sellers)?report.sellers:[];
+  host.innerHTML='<div class="adminstats"><div class="stat"><span class="muted">Gross seller merchandise sales</span><b>'+money(totals.gross_sales||0)+'</b></div><div class="stat"><span class="muted">Refund adjustments</span><b>'+money(totals.refund_gross_adjustments||0)+'</b></div><div class="stat"><span class="muted">Net platform commission</span><b>'+money(totals.platform_commission_earned||0)+'</b></div><div class="stat"><span class="muted">Seller net earnings</span><b>'+money(totals.seller_net_earned||0)+'</b></div><div class="stat"><span class="muted">Payouts confirmed paid</span><b>'+money(totals.seller_payouts_paid||0)+'</b></div><div class="stat"><span class="muted">Ledger entries</span><b>'+Number(totals.ledger_entries||0)+'</b></div></div><h3>Seller-by-seller reconciliation</h3><div class="tablewrap"><table><thead><tr><th>Seller ID</th><th>Gross sales</th><th>Refund adjustment</th><th>Commission</th><th>Seller net</th><th>Paid</th><th>Pending</th><th>Approved</th><th>Available after reservations</th></tr></thead><tbody>'+sellers.map(x=>'<tr><td>'+escapeHTML(String(x.seller_id||'').slice(0,12))+'</td><td>'+money(x.gross_sales||0)+'</td><td>'+money(x.refund_adjustments||0)+'</td><td>'+money(x.platform_commission||0)+'</td><td>'+money(x.seller_net_earned||0)+'</td><td>'+money(x.payouts_paid||0)+'</td><td>'+money(x.payouts_pending||0)+'</td><td>'+money(x.payouts_approved||0)+'</td><td><b>'+money(x.available_after_reservations||0)+'</b></td></tr>').join('')+'</tbody></table></div>'+(sellers.length?'':'<div class="empty">No seller ledger activity recorded yet. New eligible sales will appear here automatically.')+'</div><p class="muted">Report generated: '+(report.generated_at?new Date(report.generated_at).toLocaleString():'—')+'. Gross/refund adjustments are seller merchandise allocations; delivery fees are not allocated as seller merchandise revenue. Manual refunds and payouts require independent transaction evidence.</p><button class="navbtn" onclick="adminTab(\'payouts\')">Review payout requests</button>';
  }else if(which==='payouts'){
   const {data,error}=await db.from('shopnova_payout_requests').select('id,seller_id,amount,payout_method,payout_account,status,admin_note,created_at').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
@@ -1604,6 +1587,8 @@ async function sellerDashboard(){
   db.from("order_items").select("id,order_id,product_name,quantity,line_total,orders!inner(order_number,status,created_at),shopnova_seller_fulfillments(status,courier_name,tracking_number,tracking_url,handed_over_at,delivery_proof_path,delivery_proof_submitted_at,proof_review_status,admin_review_note)").eq("seller_id",user.id).order("created_at",{ascending:false})
  ]);
  if(salesError||payoutError||sellerOrdersError){alert((salesError||payoutError||sellerOrdersError).message);return}
+ const {data:financialSummary,error:financialSummaryError}=await db.rpc("bazarika_my_financial_summary");
+ if(financialSummaryError){alert("Financial ledger summary could not be loaded. Please refresh and try again.");return}
  const sellerOrderItemIds=(sellerOrders||[]).map(x=>x.id);
  let sellerFulfillmentHistory={};
  if(sellerOrderItemIds.length){
@@ -1612,9 +1597,9 @@ async function sellerDashboard(){
   (auditResult.data||[]).forEach(event=>(sellerFulfillmentHistory[event.order_item_id]??=[]).push(event));
  }
  const delivered=(sales||[]).filter(x=>x.orders?.status==="delivered");
- const gross=delivered.reduce((a,x)=>a+Number(x.seller_net_amount||0),0);
- const reserved=(payouts||[]).filter(x=>["pending","approved","paid"].includes(x.status)).reduce((a,x)=>a+Number(x.amount||0),0);
- const available=Math.max(0,gross-reserved);
+ const gross=Number(financialSummary.seller_net_earned||0);
+ const reserved=Number(financialSummary.payouts_pending||0)+Number(financialSummary.payouts_approved||0)+Number(financialSummary.payouts_paid||0);
+ const available=Number(financialSummary.available_after_reservations||0);
  const orderRows=sellerOrders||[];
  const uniqueOrders=new Set(orderRows.map(x=>x.order_id));
  const deliveredRows=orderRows.filter(x=>x.orders?.status==="delivered");
@@ -1629,8 +1614,8 @@ async function sellerDashboard(){
  },{})).sort((a,b)=>b.units-a.units).slice(0,5);
  const maxUnits=Math.max(1,...productPerformance.map(x=>x.units));
  modal(`<h2>Seller dashboard</h2><p class="muted">${escapeHTML(seller.store_name)} · Approved seller</p>
- <div class="adminstats"><div class="stat"><span class="muted">Delivered seller earnings</span><b>${money(gross)}</b></div><div class="stat"><span class="muted">Paid / reserved payouts</span><b>${money(reserved)}</b></div><div class="stat"><span class="muted">Available balance</span><b>${money(available)}</b></div></div>
- <p class="muted">Only delivered orders are counted. Platform commission is already deducted from seller earnings.</p>
+ <div class="adminstats"><div class="stat"><span class="muted">Seller net earned (after refunds)</span><b>${money(gross)}</b></div><div class="stat"><span class="muted">Payouts confirmed paid</span><b>${money(financialSummary.payouts_paid||0)}</b></div><div class="stat"><span class="muted">Pending payout requests</span><b>${money(financialSummary.payouts_pending||0)}</b></div><div class="stat"><span class="muted">Approved, awaiting payment</span><b>${money(financialSummary.payouts_approved||0)}</b></div><div class="stat"><span class="muted">Available after reservations</span><b>${money(available)}</b></div><div class="stat"><span class="muted">Platform commission</span><b>${money(financialSummary.platform_commission||0)}</b></div></div>
+ <p class="muted">Figures come from your private financial ledger. Refund adjustments are included; pending and approved payouts reserve funds, while paid payouts are recorded separately. No automatic bank transfer is initiated.</p>
  <h3>Sales & order analytics</h3><div class="adminstats"><div class="stat"><span class="muted">Unique orders</span><b>${uniqueOrders.size}</b></div><div class="stat"><span class="muted">Delivered items</span><b>${deliveredRows.reduce((n,x)=>n+Number(x.quantity||0),0)}</b></div><div class="stat"><span class="muted">In progress</span><b>${openRows.length}</b></div><div class="stat"><span class="muted">Cancelled items</span><b>${cancelledRows.reduce((n,x)=>n+Number(x.quantity||0),0)}</b></div></div>
  <h3>Top products by units sold</h3><div class="panel" style="padding:14px">${productPerformance.length?productPerformance.map(p=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:12px"><b>${escapeHTML(p.name)}</b><span>${p.units} units</span></div><div style="height:8px;background:var(--line,#e5e7eb);border-radius:99px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${Math.max(4,p.units/maxUnits*100)}%;background:var(--primary,#2563eb);border-radius:99px"></div></div><small class="muted">${p.orders.size} orders · ${money(p.sales)} non-cancelled item sales</small></div>`).join(""):"<p class='muted'>Product performance will appear when customers place orders.</p>"}</div>
  <button class="primary" onclick="sellerPayoutForm(${available})" ${available<=0?"disabled":""}>Request payout</button>
