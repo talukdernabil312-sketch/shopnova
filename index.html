@@ -240,8 +240,40 @@ function modal(html){document.getElementById("modalContent").innerHTML=html;docu
 function closeModal(){document.getElementById("modalBack").classList.add("hidden")}
 function openCart(){let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<h2>Your cart</h2>${cart.length?cart.map(x=>`<div class="cartline"><div><b>${escapeHTML(x.name)}</b><div class="muted">${money(x.price)} × ${x.qty}</div></div><div><b>${money(x.price*x.qty)}</b><button class="navbtn" onclick="changeQty('${escapeHTML(x.id)}',-1)">−</button><button class="navbtn" onclick="changeQty('${escapeHTML(x.id)}',1)">+</button></div></div>`).join(""):`<div class="empty">Your cart is empty.</div>`}<h3 style="text-align:right">Total: ${money(total)}</h3><button class="primary" style="width:100%" ${cart.length?"":"disabled"} onclick="checkout()">Proceed to checkout</button>`)}
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
-function openAuth(){modal(`<h2>Welcome to Bazarika</h2><div class="muted">Sign in or create your customer account.</div><div class="field"><label>Email</label><input id="authEmail" type="email" placeholder="you@example.com"></div><div class="field"><label>Password</label><input id="authPass" type="password" placeholder="At least 6 characters"></div><div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div><div id="authMsg" class="muted" style="margin-top:12px"></div>`)}
-async function auth(mode){let email=document.getElementById("authEmail").value,password=document.getElementById("authPass").value,msg=document.getElementById("authMsg");if(!db){msg.textContent="Demo mode only. Configure Supabase in public/app.js (this starter currently has no real accounts).";return}let r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});msg.textContent=r.error?.message||(mode==="signup"?"Check your email to confirm your account.":"Signed in successfully.");if(!r.error&&mode==="signin"){user=r.data.user;refreshAccount();setTimeout(closeModal,700)}}
+function openAuth(){
+ modal(`<h2>Welcome to Bazarika</h2><div class="muted">Sign in or create your customer account.</div>
+ <div class="field" id="signupNameWrap" style="display:none"><label>Full name</label><input id="authFullName" type="text" maxlength="120" autocomplete="name" placeholder="Enter your full name"></div>
+ <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+ <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="At least 8 characters" minlength="8"></div>
+ <div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div>
+ <div id="authMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>`);
+}
+async function auth(mode){
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPass").value;
+ const name=(document.getElementById("authFullName")?.value||"").trim();
+ const msg=document.getElementById("authMsg");
+ if(!db){msg.textContent="Account service is unavailable. Please refresh and try again.";return}
+ if(!email||!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Please enter a valid email address.";return}
+ if(mode==="signup"&&name.length<2){document.getElementById("signupNameWrap").style.display="block";msg.textContent="Please enter your full name.";return}
+ if(password.length<8){msg.textContent="Password must be at least 8 characters.";return}
+ msg.textContent=mode==="signup"?"Creating your account…":"Signing in…";
+ const button=document.querySelector("#modal .primary");
+ if(button)button.disabled=true;
+ try{
+  const r=mode==="signup"
+   ?await db.auth.signUp({email,password,options:{data:{full_name:name}}})
+   :await db.auth.signInWithPassword({email,password});
+  if(r.error){msg.textContent=r.error.message;return}
+  if(mode==="signup"){
+   msg.textContent="Account created. Please check your email to verify your address before signing in.";
+  }else{
+   user=r.data.user;refreshAccount();setTimeout(closeModal,700);
+  }
+ }catch(error){msg.textContent="Something went wrong. Please try again.";}
+ finally{if(button)button.disabled=false}
+}
+
 function bindNotificationRealtime(){
  if(!db)return;
  if(notificationChannel){db.removeChannel(notificationChannel);notificationChannel=null;}
