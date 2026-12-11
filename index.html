@@ -1485,7 +1485,7 @@ async function searchBazarikaStaffAccount(){
  const {data,error}=await db.rpc("bazarika_owner_find_staff_account",{p_email:email});
  if(error||!data?.found){if(result)result.textContent=error?"Account lookup failed. Please try again.":"No matching registered account was found.";return}
  if(hidden)hidden.value=data.user_id;
- if(result)result.textContent="Verified account: "+(data.full_name||"Bazarika member")+" · "+data.email+". You can now assign a limited role.";
+ if(result)result.textContent="Verified account: "+(data.full_name||"A.R.T member")+" · "+data.email+". You can now assign a limited role.";
 }
 async function assignBazarikaStaff(){
  const id=document.getElementById("bazarikaStaffUserId")?.value.trim();
