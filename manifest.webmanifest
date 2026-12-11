@@ -1,19 +1,12 @@
 {
-  "name": "Bazarika — Shop the Better Way",
-  "short_name": "Bazarika",
-  "description": "Discover, shop and sell across Bangladesh.",
+  "name": "A.R.T — All Retail Together",
+  "short_name": "A.R.T",
+  "description": "Buy Smart. Sell Easy. A multi-vendor marketplace.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f8f5",
-  "theme_color": "#103c3a",
-  "icons": [
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "background_color": "#f6f8fc",
+  "theme_color": "#101b3d",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
