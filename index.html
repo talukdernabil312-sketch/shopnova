@@ -1752,6 +1752,52 @@ function printOrderInvoice(orderId){
  #modalContent .gallery-thumb{flex-basis:60px;width:60px;height:60px}
 }
 @media(prefers-reduced-motion:reduce){#modalContent .product-main-frame img{transition:none}}
+
+/* A.R.T product discovery cards */
+#productGrid .card{
+ display:flex;flex-direction:column;min-width:0;border:1px solid #e7ebf4;
+ border-radius:18px;background:#fff;overflow:hidden;
+ box-shadow:0 5px 18px rgba(16,27,61,.045);
+ transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+#productGrid .card:hover{transform:translateY(-4px);border-color:#cbd8f5;box-shadow:0 16px 34px rgba(16,27,61,.11)}
+#productGrid .photo{
+ height:auto;aspect-ratio:4/3;min-height:150px;display:grid;place-items:center;
+ padding:12px;background:linear-gradient(145deg,#f7f9ff,#edf2ff);
+ color:#246bff;font-size:54px;overflow:hidden;
+}
+#productGrid .photo img{
+ display:block;width:100%;height:100%;max-height:210px;object-fit:contain;
+ mix-blend-mode:multiply;transition:transform .25s ease;
+}
+#productGrid .card:hover .photo img{transform:scale(1.045)}
+#productGrid .pbody{display:flex;flex:1;flex-direction:column;align-items:stretch;gap:8px;padding:14px}
+#productGrid .pname{font-size:14px;line-height:1.45;font-weight:750;color:#101b3d;min-height:40px;margin:0}
+#productGrid .tag{font-size:10px;letter-spacing:.45px;color:#52648d;font-weight:800;text-transform:uppercase}
+#productGrid .price{font-size:19px;font-weight:850;color:#174cb5;line-height:1.25}
+#productGrid .muted{font-size:11px!important}
+#productGrid .pbody button{min-height:38px;border-radius:10px;font-size:12px;font-weight:750}
+#productGrid .pbody button.navbtn{border:1px solid #e3e9f5;background:#f8faff;color:#29416f}
+#productGrid .pbody button.navbtn:hover{border-color:#b8c9f3;background:#edf2ff;color:#174cb5}
+#productGrid .pbody button.add{margin-top:auto;background:#101b3d;color:#fff;border:0;border-radius:11px}
+#productGrid .pbody button.add:hover:not(:disabled){background:#246bff}
+#productGrid .pbody button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:760px){
+ #productGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ #productGrid .photo{min-height:125px;padding:8px}
+ #productGrid .pbody{padding:10px;gap:7px}
+ #productGrid .pname{font-size:12px;min-height:36px}
+ #productGrid .price{font-size:16px}
+ #productGrid .pbody button{min-height:36px;font-size:11px;padding:8px 7px}
+}
+@media(max-width:360px){
+ #productGrid{gap:8px}
+ #productGrid .pbody{padding:8px}
+ #productGrid .photo{min-height:110px}
+}
+@media(prefers-reduced-motion:reduce){
+ #productGrid .card,#productGrid .photo img{transition:none}
+}
 </style></head><body><div class="head"><div><div class="brand">Bazarika</div><div class="muted">Marketplace invoice</div></div><div><b>Invoice</b><br>'+escapeHTML(order.order_number||String(order.id).slice(0,8))+'<br>'+new Date(order.created_at).toLocaleString()+'</div></div><p><b>Customer:</b> '+escapeHTML(user?.email||"Bazarika customer")+'<br><b>Status:</b> '+escapeHTML(order.status)+'<br><b>Payment:</b> '+escapeHTML(order.payment_method||"—")+' · '+escapeHTML(order.payment_status||"—")+'</p><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>'+items+'</tbody></table><div class="totals"><div><span>Subtotal</span><b>'+money(subtotal)+'</b></div><div><span>Discount</span><b>− '+money(discount)+'</b></div><div><span>Delivery</span><b>'+money(delivery)+'</b></div><div class="grand"><span>Total</span><span>'+money(order.total_amount)+'</span></div></div>'+(order.customer_note?'<p><b>Delivery instructions:</b> '+escapeHTML(order.customer_note)+'</p>':"")+'<p class="muted">Thank you for shopping with Bazarika.</p><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>');
  w.document.close();
 }
