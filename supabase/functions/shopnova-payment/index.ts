@@ -87,11 +87,13 @@ Deno.serve(async (req: Request) => {
   const body = await req.json().catch(() => ({}));
   const orderId = String(body.order_id || "");
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return reply({ error: "Invalid order ID" }, 400);
-  const { data: order, error: orderError } = await admin.from("orders").select("id,order_number,user_id,status,payment_status,total_amount").eq("id", orderId).eq("user_id", userData.user.id).maybeSingle();
+  const { data: order, error: orderError } = await admin.from("orders").select("id,order_number,user_id,address_id,status,payment_status,total_amount").eq("id", orderId).eq("user_id", userData.user.id).maybeSingle();
   if (orderError || !order) return reply({ error: "Order not found" }, 404);
   if (order.status !== "pending" || order.payment_status !== "unpaid") return reply({ error: "Only pending unpaid orders can be paid online" }, 409);
   const amount = Number(order.total_amount);
   if (!Number.isFinite(amount) || amount < 10 || amount > 500000) return reply({ error: "Order amount is outside SSLCOMMERZ limits (BDT 10–500,000)" }, 400);
+  const { data: address } = await admin.from("addresses").select("recipient_name,phone,address_line,area,city").eq("id", order.address_id).eq("user_id", userData.user.id).maybeSingle();
+  if (!address?.recipient_name || !address?.phone || !userData.user.email) return reply({ error: "A valid customer name, email and delivery phone are required for online payment" }, 400);
 
   const tranId = "SN" + crypto.randomUUID().replaceAll("-", "").slice(0, 28);
   const { data: payment, error: insertError } = await admin.from("payments").insert({
@@ -104,10 +106,11 @@ Deno.serve(async (req: Request) => {
     store_id: STORE_ID, store_passwd: STORE_PASSWORD, total_amount: amount.toFixed(2), currency: "BDT",
     tran_id: tranId, product_category: "marketplace", product_name: "ShopNova order",
     product_profile: "general", shipping_method: "NO",
-    cus_name: userData.user.user_metadata?.full_name || "ShopNova Customer",
-    cus_email: userData.user.email || "customer@shopnova.local",
-    cus_add1: "Bangladesh", cus_city: "Dhaka", cus_country: "Bangladesh",
-    cus_phone: userData.user.user_metadata?.phone || "01700000000",
+    cus_name: address.recipient_name,
+    cus_email: userData.user.email,
+    cus_add1: String(address.address_line || "Bangladesh").slice(0, 100),
+    cus_city: String(address.city || "Dhaka").slice(0, 50), cus_country: "Bangladesh",
+    cus_phone: address.phone,
     success_url: `${SUPABASE_URL}/functions/v1/shopnova-payment?callback=success&order=${encodeURIComponent(order.id)}`,
     fail_url: `${SUPABASE_URL}/functions/v1/shopnova-payment?callback=fail&order=${encodeURIComponent(order.id)}`,
     cancel_url: `${SUPABASE_URL}/functions/v1/shopnova-payment?callback=cancel&order=${encodeURIComponent(order.id)}`,
