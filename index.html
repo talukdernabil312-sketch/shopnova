@@ -894,16 +894,18 @@ async function openSeller(){
 async function openSellerKyc(){
  const {data,error}=await db.from("shopnova_seller_kyc").select("status,admin_note,submitted_at").eq("user_id",user.id).maybeSingle();
  if(error){alert("Verification status could not be loaded: "+error.message);return}
- if(data){modal("<h2>Seller identity verification</h2><div class='notice'>Your verification status: <b>"+escapeHTML(data.status)+"</b></div>"+(data.admin_note?"<p>Admin note: "+escapeHTML(data.admin_note)+"</p>":"")+"<p class='muted'>Submitted: "+new Date(data.submitted_at).toLocaleString()+"</p>");return}
- modal(`<h2>Seller identity verification</h2><p class="muted">Submit your identity details for seller review.</p>
- <div class="field"><label>Legal name</label><input id="kycLegalName" maxlength="120"></div>
- <div class="field"><label>Business type</label><select id="kycBusinessType"><option value="individual">Individual</option><option value="sole_proprietor">Sole proprietor</option><option value="company">Registered company</option></select></div>
- <div class="field"><label>Business address</label><textarea id="kycAddress" maxlength="500"></textarea></div>
- <div class="field"><label>Last 4 digits of NID</label><input id="kycNidLast4" inputmode="numeric" maxlength="4"></div>
- <div class="field"><label>Identity document (PDF/JPG/PNG/WEBP, max 5 MB)</label><input id="kycNidFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
- <div class="field"><label>Trade license (optional)</label><input id="kycTradeFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
- <p class="muted">Documents are stored privately and can only be reviewed by you and authorized admins.</p>
- <button class="primary" onclick="submitSellerKyc()">Submit verification</button><div id="kycMessage" class="muted"></div>`);
+ const isResubmission=data?.status==="rejected";
+ if(data&&!isResubmission){modal("<h2>Seller identity verification</h2><div class='notice'>Your verification status: <b>"+escapeHTML(data.status)+"</b></div>"+(data.admin_note?"<p>Admin note: "+escapeHTML(data.admin_note)+"</p>":"")+"<p class='muted'>Submitted: "+new Date(data.submitted_at).toLocaleString()+"</p>");return}
+ const intro=isResubmission?"Your previous application was rejected. Review the admin note, correct the details and submit updated evidence. Earlier documents remain in the review history.":"Submit your identity details for seller review.";
+ modal(`<h2>Seller identity verification</h2><p class="muted">${intro}</p>`+(isResubmission&&data.admin_note?"<div class='notice danger'>Admin feedback: "+escapeHTML(data.admin_note)+"</div>":"")+ (isResubmission?"<input id='kycResubmission' type='hidden' value='true'>":"")+`
+ <div class="field"><label>Legal name</label><input id="kycLegalName" maxlength="120" value="${isResubmission?escapeHTML(data.legal_name):""}"></div>
+ <div class="field"><label>Business type</label><select id="kycBusinessType"><option value="individual" ${isResubmission&&data.business_type==="individual"?"selected":""}>Individual</option><option value="sole_proprietor" ${isResubmission&&data.business_type==="sole_proprietor"?"selected":""}>Sole proprietor</option><option value="company" ${isResubmission&&data.business_type==="company"?"selected":""}>Registered company</option></select></div>
+ <div class="field"><label>Business address</label><textarea id="kycAddress" maxlength="500">${isResubmission?escapeHTML(data.business_address):""}</textarea></div>
+ <div class="field"><label>Last 4 digits of NID</label><input id="kycNidLast4" inputmode="numeric" maxlength="4" value=""></div>
+ <div class="field"><label>New identity document (PDF/JPG/PNG/WEBP, max 5 MB)</label><input id="kycNidFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+ <div class="field"><label>New trade license (optional)</label><input id="kycTradeFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+ <p class="muted">Documents are private. Previously submitted evidence is preserved in the review history.</p>
+ <button class="primary" onclick="submitSellerKyc()">${isResubmission?"Submit corrected application":"Submit verification"}</button><div id="kycMessage" class="muted"></div>`);
 }
 async function uploadSellerKycFile(file,label){
  if(!file)return null;
@@ -936,8 +938,14 @@ async function submitSellerKyc(){
   if(nid_document_path)uploadedPaths.push(nid_document_path);
   const trade_license_path=await uploadSellerKycFile(tradeFile,"Trade license");
   if(trade_license_path)uploadedPaths.push(trade_license_path);
-  const {error}=await db.from("shopnova_seller_kyc").insert({user_id:user.id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status:"pending"});
-  if(error)throw error;
+  const isResubmission=document.getElementById("kycResubmission")?.value==="true";
+  if(isResubmission){
+   const {data,error}=await db.rpc("bazarika_resubmit_seller_kyc",{p_legal_name:legal_name,p_business_type:business_type,p_business_address:business_address,p_nid_last4:nid_last4,p_nid_document_path:nid_document_path,p_trade_license_path:trade_license_path});
+   if(error)throw error;if(!data?.success)throw new Error("Resubmission could not be confirmed.");
+  }else{
+   const {error}=await db.from("shopnova_seller_kyc").insert({user_id:user.id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status:"pending"});
+   if(error)throw error;
+  }
   modal("<h2>Verification submitted</h2><p>Your documents are submitted for admin review. Product publishing remains locked until seller approval.</p>");
  }catch(error){
   const cleanupError=await cleanupUnsubmittedSellerKycFiles(uploadedPaths);
