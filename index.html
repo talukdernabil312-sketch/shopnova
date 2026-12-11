@@ -194,7 +194,7 @@ async function customerAddressForm(addressId=null){
 async function saveCustomerAddress(addressId=null){
  const recipient_name=document.getElementById("addrName")?.value.trim()||"",phone=document.getElementById("addrPhone")?.value.trim()||"",address_line=document.getElementById("addrLine")?.value.trim()||"",area=document.getElementById("addrArea")?.value.trim()||"",city=document.getElementById("addrCity")?.value.trim()||"",postal_code=document.getElementById("addrPostal")?.value.trim()||"",is_default=!!document.getElementById("addrDefault")?.checked;
  if(!recipient_name||!phone||!address_line||!area||!city){alert("Name, phone, address, area and city are required.");return}
- if(!/^(?:\\+?8801|01)[3-9]\\d{8}$/.test(phone.replace(/[\\s-]/g,""))){alert("Enter a valid Bangladesh mobile number.");return}
+ if(!/^(?:\+?8801|01)[3-9]\d{8}$/.test(phone.replace(/[\s-]/g,""))){alert("Enter a valid Bangladesh mobile number.");return}
  if(is_default){const {error}=await db.from("addresses").update({is_default:false,updated_at:new Date().toISOString()}).eq("user_id",user.id);if(error){alert("Could not update default address: "+error.message);return}}
  const payload={recipient_name,phone,address_line,area,city,postal_code:postal_code||null,country:"Bangladesh",is_default,updated_at:new Date().toISOString()};
  const result=addressId?await db.from("addresses").update(payload).eq("id",addressId).eq("user_id",user.id):await db.from("addresses").insert({user_id:user.id,...payload});
