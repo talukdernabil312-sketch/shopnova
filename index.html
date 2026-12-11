@@ -209,6 +209,41 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,syste
  #modalContent .cartline>div:last-child{font-size:12px}
 }
 
+/* A.R.T customer profile, wishlist and review polish */
+#modalContent>h2{color:#101b3d;letter-spacing:-.55px}
+#modalContent>h2:has(+.muted){margin:2px 0 5px;font-size:23px}
+#modalContent .field{margin:13px 0}
+#modalContent .field label{display:block;margin-bottom:6px;color:#263858;font-size:12px;font-weight:800}
+#modalContent .field input,#modalContent .field textarea,#modalContent .field select{width:100%;min-height:43px;border:1px solid #dce4f1;border-radius:11px;background:#fbfcff;padding:10px 12px;color:#182747;outline:none;transition:border-color .16s,box-shadow .16s}
+#modalContent .field input:focus,#modalContent .field textarea:focus,#modalContent .field select:focus{border-color:#3977ee;box-shadow:0 0 0 3px rgba(36,107,255,.11);background:#fff}
+#modalContent .notice{padding:12px 14px;border-radius:12px;background:#f3f7ff;border:1px solid #dce7fb;color:#29436f}
+#modalContent .notice.success{background:#effaf4;border-color:#b8e4cf;color:#175b3c}
+#modalContent .tabbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#modalContent .tabbar .navbtn{border-radius:10px;padding:9px 12px;font-weight:750}
+#modalContent .section-head{margin:20px 0 12px;padding-bottom:10px;border-bottom:1px solid #edf0f6}
+#modalContent .section-head h2,#modalContent .section-head h3{margin:0;color:#14254d}
+#modalContent .cartline{border-bottom:1px solid #edf0f6;padding:14px 2px}
+#modalContent .cartline>div:first-child b{display:block;color:#182747;line-height:1.4}
+#modalContent .cartline>div:first-child div{margin-top:5px;color:#174fca;font-weight:850}
+#modalContent .cartline .add{border:0;border-radius:9px;background:linear-gradient(110deg,#246bff,#174fca);color:#fff;padding:9px 12px;font-weight:800}
+#modalContent .cartline .navbtn{border-radius:9px;padding:8px 11px}
+#modalContent .empty{padding:30px 16px;border:1px dashed #cad6e9;border-radius:15px;background:#f8faff;text-align:center;color:#64718b}
+#modalContent .panel{border:1px solid #e4eaf4;border-radius:14px;background:#fafbff;padding:13px}
+#modalContent button.primary{border:0;border-radius:11px;background:linear-gradient(110deg,#246bff,#174fca);color:#fff;font-weight:850;min-height:42px;padding:10px 16px}
+#modalContent button.primary:hover{filter:brightness(1.04)}
+#modalContent button.navbtn{border-radius:10px}
+#modalContent .muted{color:#71809b;line-height:1.5}
+#modalContent #emailVerifyStatus,#modalContent #phoneVerifyStatus{margin:9px 0}
+#modalContent #myLoginHistory,#modalContent #myProfileHistory{margin:8px 0}
+@media(max-width:560px){
+ #modalContent>h2:has(+.muted){font-size:20px}
+ #modalContent .cartline{gap:8px}
+ #modalContent .cartline>div:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:5px}
+ #modalContent .cartline .add,#modalContent .cartline .navbtn{font-size:11px;padding:8px 9px}
+ #modalContent .tabbar{gap:6px}
+ #modalContent .tabbar .navbtn{font-size:11px;padding:8px 9px}
+}
+
 </style>
 </head>
 <body>
