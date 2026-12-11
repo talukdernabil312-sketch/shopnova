@@ -315,7 +315,7 @@ async function sellerDashboard(){
  if(error){alert(error.message);return}
  if(!seller){openSeller();return}
  if(seller.status!=="approved"){modal("<h2>Seller application</h2><div class='notice'>Your store <b>"+escapeHTML(seller.store_name)+"</b> is currently <b>"+escapeHTML(seller.status)+"</b>. Product publishing unlocks after admin approval.</div>");return}
- const {data:items,error:itemsError}=await db.from("products").select("id,name,price,stock_quantity,is_active").eq("seller_id",user.id).order("created_at",{ascending:false});
+ const {data:items,error:itemsError}=await db.from("products").select("id,name,category_id,description,price,stock_quantity,is_active").eq("seller_id",user.id).order("created_at",{ascending:false});
  if(itemsError){alert(itemsError.message);return}
  const [{data:sales,error:salesError},{data:payouts,error:payoutError},{data:sellerOrders,error:sellerOrdersError}]=await Promise.all([
   db.from("order_items").select("seller_net_amount,platform_commission,quantity,orders!inner(status,created_at)").eq("seller_id",user.id),
@@ -331,7 +331,7 @@ async function sellerDashboard(){
  <div class="adminstats"><div class="stat"><span class="muted">Delivered seller earnings</span><b>${money(gross)}</b></div><div class="stat"><span class="muted">Paid / reserved payouts</span><b>${money(reserved)}</b></div><div class="stat"><span class="muted">Available balance</span><b>${money(available)}</b></div></div>
  <p class="muted">Only delivered orders are counted. Platform commission is already deducted from seller earnings.</p>
  <button class="primary" onclick="sellerPayoutForm(${available})" ${available<=0?"disabled":""}>Request payout</button>
- <h3>My products</h3><button class="navbtn" onclick="sellerAddProductForm()">Add a product</button><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Live</th></tr></thead><tbody>${(items||[]).map(p=>`<tr><td>${escapeHTML(p.name)}</td><td>${money(p.price)}</td><td>${p.stock_quantity}</td><td>${p.is_active?"Yes":"No"}</td></tr>`).join("")||"<tr><td colspan='4'>No products yet.</td></tr>"}</tbody></table></div>
+ <h3>My products</h3><button class="navbtn" onclick="sellerAddProductForm()">Add a product</button><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Live</th></tr></thead><tbody>${(items||[]).map(p=>`<tr><td>${escapeHTML(p.name)}</td><td>${money(p.price)}</td><td>${p.stock_quantity}</td><td>${p.is_active?"Published":"Pending review"} ${!p.is_active?`<button class="navbtn" onclick="sellerEditProduct(&quot;${p.id}&quot;)">Edit</button>`:""}</td></tr>`).join("")||"<tr><td colspan='4'>No products yet.</td></tr>"}</tbody></table></div>
  <h3>Customer orders for my products</h3><div class="tablewrap"><table><thead><tr><th>Order</th><th>Product</th><th>Qty</th><th>Line total</th><th>Order status</th></tr></thead><tbody>${(sellerOrders||[]).map(x=>`<tr><td>${escapeHTML(x.orders?.order_number||String(x.order_id).slice(0,8))}</td><td>${escapeHTML(x.product_name)}</td><td>${x.quantity}</td><td>${money(x.line_total)}</td><td>${escapeHTML(x.orders?.status||"")}</td></tr>`).join("")||"<tr><td colspan='5'>No customer orders yet.</td></tr>"}</tbody></table></div>
  <h3>Payout history</h3><div class="tablewrap"><table><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead><tbody>${(payouts||[]).map(p=>`<tr><td>${money(p.amount)}</td><td>${escapeHTML(p.payout_method)}</td><td>${escapeHTML(p.status)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td></tr>`).join("")||"<tr><td colspan='4'>No payout requests yet.</td></tr>"}</tbody></table></div>`);
 }
@@ -368,6 +368,18 @@ async function setShopNovaProductActive(id,is_active){
  await adminTab("products");
 }
 
+async function sellerEditProduct(id){
+ const {data:p,error}=await db.from("products").select("id,name,category_id,description,price,stock_quantity,is_active").eq("id",id).eq("seller_id",user.id).maybeSingle();
+ if(error||!p){alert(error?.message||"Product not found.");return}
+ if(p.is_active){alert("Ask admin to unpublish this product before editing.");return}
+ const name=prompt("Product name",p.name);if(name===null)return;
+ const price=Number(prompt("Price (BDT)",p.price));if(!Number.isFinite(price)||price<=0){alert("Invalid price.");return}
+ const stock_quantity=Number(prompt("Stock quantity",p.stock_quantity));if(!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Stock must be a whole number zero or greater.");return}
+ const description=prompt("Description",p.description||"");if(description===null)return;
+ const {error:updateError}=await db.from("products").update({name:name.trim(),price,stock_quantity,description}).eq("id",id).eq("seller_id",user.id).eq("is_active",false);
+ if(updateError){alert("Product update failed: "+updateError.message);return}
+ toast("Changes saved for admin review");await sellerDashboard();
+}
 async function sellerSaveProduct(){
  const name=document.getElementById("spName").value.trim(),category_id=document.getElementById("spCat").value,price=Number(document.getElementById("spPrice").value),stock_quantity=Number(document.getElementById("spStock").value),description=document.getElementById("spDesc").value.trim();
  if(!name||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Enter a product name, category, valid price and stock.");return}
