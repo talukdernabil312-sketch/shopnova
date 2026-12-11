@@ -87,8 +87,8 @@ async function adminTab(which,existing){
 }
 async function reviewSeller(id,status){const {error}=await db.from('shopnova_sellers').update({status}).eq('user_id',id);if(error){alert(error.message);return}toast('Seller '+status);await adminTab('sellers')}
 async function updateOrder(id,status){let {error}=await db.from("orders").update({status}).eq("id",id);if(error)alert(error.message);else toast("Order updated")}
-async function addProductForm(){const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");if(error){alert(error.message);return}modal(`<h2>Add product</h2><div class="field"><label>Product name</label><input id="pName"></div><div class="field"><label>Category</label><select id="pCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="pPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="pStock" type="number" min="0" value="1"></div></div><div class="field"><label>Image URL (optional)</label><input id="pImage" type="url"></div><div class="field"><label>Description</label><textarea id="pDesc"></textarea></div><button class="primary" onclick="saveProduct()">Save product</button>`);}
-async function saveProduct(){const name=document.getElementById("pName").value.trim(),category_id=document.getElementById("pCat").value,price=Number(document.getElementById("pPrice").value),stock_quantity=Number(document.getElementById("pStock").value),image_url=document.getElementById("pImage").value.trim()||null,description=document.getElementById("pDesc").value.trim();if(!name||!category_id||price<=0||stock_quantity<0){alert("Please enter a name, category, valid price and stock.");return}const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);const {error}=await db.from("products").insert({name,slug,category_id,price,stock_quantity,image_url,description,is_active:true,seller_id:null});if(error){alert(error.message);return}closeModal();await loadProducts();await adminTab("products");toast("Product added");}
+async function addProductForm(){const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");if(error){alert(error.message);return}modal(`<h2>Add product</h2><div class="field"><label>Product name</label><input id="pName"></div><div class="field"><label>Category</label><select id="pCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="pPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="pStock" type="number" min="0" value="1"></div></div><div class="field"><label>Product image (optional, JPG/PNG/WEBP/AVIF, max 5 MB)</label><input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or image URL (optional)</label><input id="pImage" type="url"></div><div class="field"><label>Description</label><textarea id="pDesc"></textarea></div><button class="primary" onclick="saveProduct()">Save product</button>`);}
+async function saveProduct(){const name=document.getElementById("pName").value.trim(),category_id=document.getElementById("pCat").value,price=Number(document.getElementById("pPrice").value),stock_quantity=Number(document.getElementById("pStock").value),description=document.getElementById("pDesc").value.trim();if(!name||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Please enter a name, category, valid price and stock.");return}try{const uploaded=await uploadShopNovaProductImage("pImageFile"),image_url=uploaded||document.getElementById("pImage").value.trim()||null;const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);const {error}=await db.from("products").insert({name,slug,category_id,price,stock_quantity,image_url,description,is_active:true,seller_id:null});if(error)throw error;closeModal();await loadProducts();await adminTab("products");toast("Product added");}catch(e){alert("Product could not be saved: "+e.message)}}
 
 async function openSeller(){
  if(!user){openAuth();return}
@@ -145,17 +145,31 @@ async function reviewPayout(id,status){
 async function sellerAddProductForm(){
  const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");
  if(error){alert(error.message);return}
- modal(`<h2>List a product</h2><div class="field"><label>Product name</label><input id="spName" maxlength="120"></div><div class="field"><label>Category</label><select id="spCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="spPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="spStock" type="number" min="0" value="1"></div></div><div class="field"><label>Image URL (optional)</label><input id="spImage" type="url"></div><div class="field"><label>Description</label><textarea id="spDesc" maxlength="2000"></textarea></div><button class="primary" onclick="sellerSaveProduct()">Submit product</button>`);
+ modal(`<h2>List a product</h2><div class="field"><label>Product name</label><input id="spName" maxlength="120"></div><div class="field"><label>Category</label><select id="spCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="spPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="spStock" type="number" min="0" value="1"></div></div><div class="field"><label>Product image (optional, JPG/PNG/WEBP/AVIF, max 5 MB)</label><input id="spImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or image URL (optional)</label><input id="spImage" type="url"></div><div class="field"><label>Description</label><textarea id="spDesc" maxlength="2000"></textarea></div><button class="primary" onclick="sellerSaveProduct()">Submit product</button>`);
 }
 async function sellerSaveProduct(){
- const name=document.getElementById("spName").value.trim(),category_id=document.getElementById("spCat").value,price=Number(document.getElementById("spPrice").value),stock_quantity=Number(document.getElementById("spStock").value),image_url=document.getElementById("spImage").value.trim()||null,description=document.getElementById("spDesc").value.trim();
+ const name=document.getElementById("spName").value.trim(),category_id=document.getElementById("spCat").value,price=Number(document.getElementById("spPrice").value),stock_quantity=Number(document.getElementById("spStock").value),description=document.getElementById("spDesc").value.trim();
  if(!name||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Enter a product name, category, valid price and stock.");return}
+ try{const uploaded=await uploadShopNovaProductImage("spImageFile"),image_url=uploaded||document.getElementById("spImage").value.trim()||null;
  const slug=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Math.random().toString(36).slice(2,7);
  const {error}=await db.from("products").insert({name,slug,category_id,price,stock_quantity,image_url,description,is_active:true,seller_id:user.id});
- if(error){alert("Product could not be listed: "+error.message);return}
- closeModal();await loadProducts();toast("Product listed successfully");
+ if(error)throw error;closeModal();await loadProducts();toast("Product listed successfully");
+ }catch(e){alert("Product could not be listed: "+e.message)}
 }
 
+async function uploadShopNovaProductImage(inputId){
+ const input=document.getElementById(inputId),file=input?.files?.[0];
+ if(!file)return null;
+ const allowed=["image/jpeg","image/png","image/webp","image/avif"];
+ if(!allowed.includes(file.type)){throw new Error("Use JPG, PNG, WEBP or AVIF image.");}
+ if(file.size>5*1024*1024){throw new Error("Image must be 5 MB or smaller.");}
+ const ext=({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"})[file.type];
+ const path=(user?.id||"admin")+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+ const {data,error}=await db.storage.from("shopnova-products").upload(path,file,{contentType:file.type,upsert:false});
+ if(error)throw error;
+ const {data:pub}=db.storage.from("shopnova-products").getPublicUrl(data.path);
+ return pub.publicUrl;
+}
 function toast(s){let t=document.createElement("div");t.textContent=s;t.style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172033;color:white;padding:12px 18px;border-radius:10px;z-index:50";document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
 init();
 </script></body></html>
