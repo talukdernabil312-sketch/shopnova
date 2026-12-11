@@ -297,11 +297,9 @@ async function auth(mode){
    const factors=await db.auth.mfa.listFactors();
    const verified=(factors.data?.totp||[]).filter(x=>x.status==="verified");
    if(verified.length){
-    const factor=verified[0];
-    const challenge=await db.auth.mfa.challenge({factorId:factor.id});
-    if(challenge.error){msg.textContent="Additional verification could not start. Please try again.";return}
     pendingBazarikaMfaUser=r.data.user;
-    modal('<h2>Two-step verification</h2><p class="muted">Enter the 6-digit code from your authenticator app.</p><div class="field"><label>Authenticator code</label><input id="bazarikaMfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaLoginMfa(\''+factor.id+'\',\''+challenge.data.id+'\')">Verify & sign in</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
+    const options=verified.map((factor,index)=>'<option value="'+factor.id+'">'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</option>').join("");
+    modal('<h2>Two-step verification</h2><p class="muted">Choose an authenticator you can access, including your backup device.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
     return;
    }
    user=r.data.user;refreshAccount();setTimeout(closeModal,700);
@@ -486,6 +484,17 @@ async function submitBazarikaEmailChange(){
  finally{if(btn)btn.disabled=false}
 }
 let pendingBazarikaMfaUser=null;
+async function startBazarikaLoginMfaChallenge(){
+ const factorId=document.getElementById("bazarikaLoginFactor")?.value;
+ const msg=document.getElementById("bazarikaMfaLoginMsg");
+ if(!factorId||!pendingBazarikaMfaUser){if(msg)msg.textContent="Please sign in again.";return}
+ const {data,error}=await db.auth.mfa.listFactors();
+ const factor=(data?.totp||[]).find(x=>x.id===factorId&&x.status==="verified");
+ if(error||!factor){if(msg)msg.textContent="That authenticator is unavailable. Please sign in again.";return}
+ const challenge=await db.auth.mfa.challenge({factorId});
+ if(challenge.error){if(msg)msg.textContent="Additional verification could not start. Please try again.";return}
+ modal('<h2>Two-step verification</h2><p class="muted">Enter the 6-digit code from '+escapeHTML(factor.friendly_name||"your authenticator")+'.</p><div class="field"><label>Authenticator code</label><input id="bazarikaMfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaLoginMfa(\''+factor.id+'\',\''+challenge.data.id+'\')">Verify & sign in</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
+}
 async function verifyBazarikaLoginMfa(factorId,challengeId){
  const code=(document.getElementById("bazarikaMfaLoginCode")?.value||"").replace(/\D/g,"");
  const msg=document.getElementById("bazarikaMfaLoginMsg");
