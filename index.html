@@ -474,7 +474,11 @@ function saveCart(){localStorage.setItem("bazarika_cart",JSON.stringify(cart));u
 function updateCart(){const count=cart.reduce((a,x)=>a+x.qty,0);const topCount=document.getElementById("cartCount"),bottomCount=document.getElementById("bottomCartCount");if(topCount)topCount.textContent=count;if(bottomCount)bottomCount.textContent=count}
 function modal(html){document.getElementById("modalContent").innerHTML=html;document.getElementById("modalBack").classList.remove("hidden")}
 function closeModal(){document.getElementById("modalBack").classList.add("hidden")}
-function openCart(){let total=cart.reduce((a,x)=>a+x.price*x.qty,0);modal(`<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>${cart.length?cart.map(x=>`<div class="cartline"><div><b>${escapeHTML(x.name)}</b><div class="muted">${money(x.price)} × ${x.qty}</div></div><div><b>${money(x.price*x.qty)}</b><button class="navbtn" onclick="changeQty('${escapeHTML(x.id)}',-1)">−</button><button class="navbtn" onclick="changeQty('${escapeHTML(x.id)}',1)">+</button></div></div>`).join(""):`<div class="empty">Your cart is empty.</div>`}<h3 style="text-align:right">Total: ${money(total)}</h3><button class="primary" style="width:100%" ${cart.length?"":"disabled"} onclick="checkout()">Proceed to checkout</button>`)}
+function openCart(){
+ let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
+ const lines=cart.map(x=>'<article class="cartline"><div class="cartline-info"><b>'+escapeHTML(x.name)+'</b><div class="muted">'+money(x.price)+' each</div><div class="cartline-controls"><button class="navbtn" aria-label="Decrease quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+escapeHTML(x.id)+'\',-1)">−</button><span class="cart-quantity">'+x.qty+'</span><button class="navbtn" aria-label="Increase quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+escapeHTML(x.id)+'\',1)">+</button></div></div><div class="cartline-total"><b>'+money(x.price*x.qty)+'</b></div></article>').join("");
+ modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" onclick="closeModal();document.getElementById(\'products\')?.scrollIntoView({behavior:\'smooth\'})">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' onclick="checkout()">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
+}
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){
  modal(`<h2>Welcome to A.R.T</h2><div class="muted">Sign in or create your customer account.</div>
@@ -1797,6 +1801,36 @@ function printOrderInvoice(orderId){
 }
 @media(prefers-reduced-motion:reduce){
  #productGrid .card,#productGrid .photo img{transition:none}
+}
+
+/* A.R.T cart and checkout visual polish */
+#modalContent .cart-items-list{display:grid;gap:10px;margin:18px 0}
+#modalContent .cartline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border:1px solid #e7ebf4;border-radius:15px;background:#fff}
+#modalContent .cartline-info{min-width:0;flex:1}
+#modalContent .cartline-info>b{display:block;color:#101b3d;line-height:1.4;overflow-wrap:anywhere}
+#modalContent .cartline-info .muted{font-size:12px;margin-top:4px}
+#modalContent .cartline-controls{display:flex;align-items:center;gap:8px;margin-top:10px}
+#modalContent .cartline-controls button{width:34px;height:34px;padding:0;border:1px solid #dfe6f3;background:#f7f9ff;border-radius:9px;font-size:18px}
+#modalContent .cart-quantity{min-width:22px;text-align:center;font-weight:800;color:#101b3d}
+#modalContent .cartline-total{white-space:nowrap;color:#174cb5;font-size:15px}
+#modalContent .cart-summary{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 5px;border-top:1px solid #e8edf6;color:#101b3d}
+#modalContent .cart-summary strong{font-size:22px;color:#174cb5}
+#modalContent .cart-summary-note{font-size:11px;color:#77819a;margin:2px 0 15px}
+#modalContent .cart-checkout-btn{width:100%;min-height:48px;border-radius:12px;background:#101b3d}
+#modalContent .cart-checkout-btn:hover:not(:disabled){background:#246bff}
+#modalContent .cart-empty{padding:30px 15px;border:1px dashed #dce4f2;border-radius:16px;background:#f9faff}
+#modalContent .checkout-trust{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+#modalContent .checkout-trust span{padding:7px 10px;border-radius:20px;background:#edf7f2;color:#176747;font-size:11px;font-weight:750}
+#modalContent #checkoutTotal{color:#174cb5}
+#modalContent .field{margin:12px 0}
+#modalContent .field input,#modalContent .field select,#modalContent .field textarea{border-radius:10px;border:1px solid #dfe5f0;padding:11px 12px;background:#fff}
+#modalContent .field input:focus,#modalContent .field select:focus,#modalContent .field textarea:focus{outline:3px solid rgba(36,107,255,.14);border-color:#246bff}
+#modalContent .notice{border-radius:12px;padding:12px;background:#f5f7fc;color:#596782;font-size:12px;line-height:1.55}
+@media(max-width:520px){
+ #modalContent .cartline{padding:12px;align-items:flex-start}
+ #modalContent .cartline-total{font-size:13px;padding-top:3px}
+ #modalContent .checkout-trust{gap:6px}
+ #modalContent .checkout-trust span{font-size:10px;padding:6px 8px}
 }
 </style></head><body><div class="head"><div><div class="brand">Bazarika</div><div class="muted">Marketplace invoice</div></div><div><b>Invoice</b><br>'+escapeHTML(order.order_number||String(order.id).slice(0,8))+'<br>'+new Date(order.created_at).toLocaleString()+'</div></div><p><b>Customer:</b> '+escapeHTML(user?.email||"Bazarika customer")+'<br><b>Status:</b> '+escapeHTML(order.status)+'<br><b>Payment:</b> '+escapeHTML(order.payment_method||"—")+' · '+escapeHTML(order.payment_status||"—")+'</p><table><thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>'+items+'</tbody></table><div class="totals"><div><span>Subtotal</span><b>'+money(subtotal)+'</b></div><div><span>Discount</span><b>− '+money(discount)+'</b></div><div><span>Delivery</span><b>'+money(delivery)+'</b></div><div class="grand"><span>Total</span><span>'+money(order.total_amount)+'</span></div></div>'+(order.customer_note?'<p><b>Delivery instructions:</b> '+escapeHTML(order.customer_note)+'</p>':"")+'<p class="muted">Thank you for shopping with Bazarika.</p><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>');
  w.document.close();
