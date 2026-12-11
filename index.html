@@ -818,7 +818,31 @@ async function openStaffPortal(){
   if(data.role==="operations_manager")await renderOperationsStaffWorkspace(host);
   if(data.role==="customer_support")await renderSupportStaffWorkspace(host);
   if(data.role==="finance_manager")await renderFinanceStaffWorkspace(host);
+  if(data.role==="product_moderator")await renderProductModeratorWorkspace(host);
+  if(data.role==="seller_manager")await renderSellerManagerWorkspace(host);
  }
+}
+async function renderProductModeratorWorkspace(host){
+ if(!document.getElementById("staffProductReviewQueue"))host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Product Moderator · Review Queue</h3><p class="muted">Only pending customer reviews are shown. Customer contact information is hidden. MFA verification is required.</p><div id="staffProductReviewQueue"><div class="notice">Loading review queue…</div></div><button class="navbtn" type="button" onclick="renderProductModeratorWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh queue</button></section>');
+ const target=document.getElementById("staffProductReviewQueue");
+ const {data,error}=await db.rpc("bazarika_staff_product_review_queue");
+ if(error){target.innerHTML='<div class="notice danger">Review queue unavailable. Complete MFA verification and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ target.innerHTML=rows.length?rows.map(r=>'<article class="card" style="margin:12px 0;padding:14px"><b>Review · '+escapeHTML(String(r.id).slice(0,8))+'</b><div class="muted">Rating: '+Number(r.rating)+'/5 · '+escapeHTML(new Date(r.created_at).toLocaleString())+'</div><p>'+escapeHTML(r.review_text)+'</p><button class="navbtn" type="button" onclick="moderateStaffProductReview(\''+escapeHTML(r.id)+'\',\'published\')">Publish</button> <button class="navbtn" type="button" onclick="moderateStaffProductReview(\''+escapeHTML(r.id)+'\',\'rejected\')">Reject</button></article>').join(''):'<p class="muted">No pending product reviews.</p>';
+}
+async function moderateStaffProductReview(id,status){
+ if(!confirm("Are you sure you want to "+status+" this review?"))return;
+ const {error}=await db.rpc("bazarika_staff_moderate_product_review",{p_review_id:id,p_status:status});
+ if(error){alert("Moderation blocked: "+error.message);return}
+ toast("Review "+status);await renderProductModeratorWorkspace(document.getElementById("staffPortalContent"));
+}
+async function renderSellerManagerWorkspace(host){
+ if(!document.getElementById("staffSellerDirectory"))host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Seller Manager · Seller Directory</h3><p class="muted">Limited seller directory with store and verification status only. Identity document paths, NID details and private contact information are never displayed. This role cannot approve KYC or activate sellers.</p><div id="staffSellerDirectory"><div class="notice">Loading seller directory…</div></div><button class="navbtn" type="button" onclick="renderSellerManagerWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh directory</button></section>');
+ const target=document.getElementById("staffSellerDirectory");
+ const {data,error}=await db.rpc("bazarika_staff_seller_directory");
+ if(error){target.innerHTML='<div class="notice danger">Seller directory unavailable. Complete MFA verification and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ target.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Store</th><th>Seller ref</th><th>Seller status</th><th>KYC status</th><th>Joined</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHTML(x.store_name)+'</td><td>'+escapeHTML(String(x.user_id).slice(0,8))+'</td><td>'+escapeHTML(x.seller_status)+'</td><td>'+escapeHTML(x.kyc_status||"not submitted")+'</td><td>'+escapeHTML(new Date(x.created_at).toLocaleDateString())+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">No seller applications found.</p>';
 }
 async function renderSupportStaffWorkspace(host){
  if(!document.getElementById("staffSupportTickets"))host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Customer Support · Recent Tickets</h3><p class="muted">Ticket details are limited to support work. Customer account contact details are not displayed. MFA verification is required.</p><div id="staffSupportTickets"><div class="notice">Loading tickets…</div></div><button class="navbtn" type="button" onclick="renderSupportStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh tickets</button></section>');
