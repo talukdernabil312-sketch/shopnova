@@ -152,7 +152,7 @@ function init(){
  loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
  document.head.appendChild(loader);
 }
-async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,undefined").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("Bazarika products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
+async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,gallery_images,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("Bazarika products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
 function renderCategories(){let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="cat ${activeCategory===c?"active":""}" onclick="activeCategory='${escapeHTML(c)}';renderCategories();renderProducts()">${escapeHTML(c)}</button>`).join("")}
 async function loadWishlistIds(){
  if(!db||!user){wishlistIds=new Set();return}
@@ -1085,7 +1085,7 @@ async function setBazarikaProductActive(id,is_active){
 }
 
 async function sellerEditProduct(id){
- const {data:p,error}=await db.from("products").select("id,name,category_id,description,price,compare_at_price,sku,stock_quantity,image_url,brand,model,condition,warranty,undefined").eq("id",id).eq("seller_id",user.id).maybeSingle();
+ const {data:p,error}=await db.from("products").select("id,name,category_id,description,price,compare_at_price,sku,stock_quantity,image_url,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,gallery_images,is_active").eq("id",id).eq("seller_id",user.id).maybeSingle();
  if(error||!p){alert(error?.message||"Product not found.");return}
  if(p.is_active){alert("Ask admin to unpublish this product before editing.");return}
  const specs=Object.entries(p.specifications||{}).map(([k,v])=>k+": "+v).join("\n");
