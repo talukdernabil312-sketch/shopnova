@@ -816,7 +816,32 @@ async function openStaffPortal(){
   document.getElementById("staffPortalTitle").textContent="Private Staff Workspace";
   host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only tasks allowed by your role are available. Owner settings and staff management are private to the owner.</p>';
   if(data.role==="operations_manager")await renderOperationsStaffWorkspace(host);
+  if(data.role==="customer_support")await renderSupportStaffWorkspace(host);
+  if(data.role==="finance_manager")await renderFinanceStaffWorkspace(host);
  }
+}
+async function renderSupportStaffWorkspace(host){
+ host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Customer Support · Recent Tickets</h3><p class="muted">Ticket details are limited to support work. Customer account contact details are not displayed. MFA verification is required.</p><div id="staffSupportTickets"><div class="notice">Loading tickets…</div></div><button class="navbtn" type="button" onclick="renderSupportStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh tickets</button></section>');
+ const target=document.getElementById("staffSupportTickets");
+ const {data,error}=await db.rpc("bazarika_staff_support_tickets");
+ if(error){target.innerHTML='<div class="notice danger">Tickets unavailable. Complete MFA verification and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ target.innerHTML=rows.length?rows.map(t=>'<article class="card" style="margin:12px 0;padding:14px"><b>'+escapeHTML(t.subject)+'</b><div class="muted">'+escapeHTML(t.category)+' · '+escapeHTML(t.status)+' · '+escapeHTML(new Date(t.created_at).toLocaleString())+'</div><p>'+escapeHTML(t.message)+'</p>'+(t.admin_reply?'<div class="notice">Previous reply: '+escapeHTML(t.admin_reply)+'</div>':'')+'<label>Reply<textarea id="staffSupportReply_'+escapeHTML(t.id)+'" maxlength="3000" rows="3" placeholder="Write a helpful response…"></textarea></label><label>Ticket status<select id="staffSupportStatus_'+escapeHTML(t.id)+'">'+['in_progress','answered','closed','open'].map(v=>'<option value="'+v+'" '+(t.status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><button class="navbtn" type="button" onclick="submitStaffSupportReply(\''+escapeHTML(t.id)+'\')">Send reply</button></article>').join(''):'<p class="muted">No support tickets found.</p>';
+}
+async function submitStaffSupportReply(ticketId){
+ const reply=document.getElementById("staffSupportReply_"+ticketId),status=document.getElementById("staffSupportStatus_"+ticketId);
+ if(!reply||!status||reply.value.trim().length<2){alert("Please write a reply (at least 2 characters).");return}
+ const {error}=await db.rpc("bazarika_staff_reply_support_ticket",{p_ticket_id:ticketId,p_reply:reply.value.trim(),p_status:status.value});
+ if(error){alert("Reply blocked: "+error.message);return}
+ toast("Support reply saved");await renderSupportStaffWorkspace(document.getElementById("staffPortalContent"));
+}
+async function renderFinanceStaffWorkspace(host){
+ host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Finance · Payout Overview</h3><p class="muted">Read-only payout queue. Payout account numbers, bank/mobile wallet credentials and owner controls are intentionally hidden. No money is transferred from this workspace.</p><div id="staffFinancePayouts"><div class="notice">Loading payout records…</div></div><button class="navbtn" type="button" onclick="renderFinanceStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh payout queue</button></section>');
+ const target=document.getElementById("staffFinancePayouts");
+ const {data,error}=await db.rpc("bazarika_staff_finance_payouts");
+ if(error){target.innerHTML='<div class="notice danger">Finance records unavailable. Complete MFA verification and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ target.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Request</th><th>Seller ID</th><th>Amount</th><th>Method</th><th>Status</th><th>Created</th></tr></thead><tbody>'+rows.map(p=>'<tr><td>'+escapeHTML(String(p.id).slice(0,8))+'</td><td>'+escapeHTML(String(p.seller_id).slice(0,8))+'</td><td>৳'+Number(p.amount||0).toLocaleString("en-BD")+'</td><td>'+escapeHTML(p.payout_method)+'</td><td>'+escapeHTML(p.status)+'</td><td>'+escapeHTML(new Date(p.created_at).toLocaleString())+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">No payout requests found.</p>';
 }
 async function renderOperationsStaffWorkspace(host){
  const prior=document.getElementById("staffOperationsOrders");
