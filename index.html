@@ -814,8 +814,34 @@ async function openStaffPortal(){
   await renderOwnerStaffControl(host);
  }else{
   document.getElementById("staffPortalTitle").textContent="Private Staff Workspace";
-  host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only the tasks assigned to your position will be available here. Owner-only settings and staff management are not accessible to staff accounts.</p>';
+  host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only tasks allowed by your role are available. Owner settings and staff management are private to the owner.</p>';
+  if(data.role==="operations_manager")await renderOperationsStaffWorkspace(host);
  }
+}
+async function renderOperationsStaffWorkspace(host){
+ const prior=document.getElementById("staffOperationsOrders");
+ if(!prior)host.insertAdjacentHTML("beforeend",'<section class="staff-workspace"><h3>Operations · Recent Orders</h3><p class="muted">Limited order information only. Customer contact details, payment credentials and owner controls are not shown.</p><div id="staffOperationsOrders"><div class="notice">Loading orders…</div></div><button class="navbtn" type="button" onclick="renderOperationsStaffWorkspace(document.getElementById(\'staffPortalContent\'))">Refresh orders</button></section>');
+ const target=document.getElementById("staffOperationsOrders");
+ if(!target)return;
+ target.innerHTML='<div class="notice">Loading orders…</div>';
+ const {data,error}=await db.rpc("bazarika_staff_operations_orders");
+ if(error){target.innerHTML='<div class="notice danger">Orders are unavailable. Complete MFA verification and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ target.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th><th>Payment</th><th>Total</th><th>Items</th><th>Placed</th><th>Update</th></tr></thead><tbody>'+rows.map(o=>{
+  const next={pending:["confirmed","cancelled"],confirmed:["processing","cancelled"],processing:["shipped","cancelled"],shipped:[]}[o.status]||[];
+  return '<tr><td>'+escapeHTML(o.order_number||String(o.id).slice(0,8))+'</td><td>'+escapeHTML(o.status)+'</td><td>'+escapeHTML(o.payment_status)+'</td><td>৳'+Number(o.total_amount||0).toLocaleString("en-BD")+'</td><td>'+Number(o.item_count||0)+'</td><td>'+escapeHTML(new Date(o.created_at).toLocaleString())+'</td><td>'+(next.length?'<select id="staffOrderNext_'+escapeHTML(o.id)+'">'+next.map(v=>'<option value="'+v+'">'+v+'</option>').join("")+'</select><button class="navbtn" type="button" onclick="updateStaffOrderStatus(\''+escapeHTML(o.id)+'\')">Save</button>':(o.status==="shipped"?"Delivery proof review required":"—"))+'</td></tr>';
+ }).join("")+'</tbody></table></div>':'<p class="muted">No recent orders.</p>';
+}
+async function updateStaffOrderStatus(orderId){
+ const select=document.getElementById("staffOrderNext_"+orderId);
+ if(!select)return;
+ if(!confirm("Update this order status to "+select.value+"?"))return;
+ const {data,error}=await db.rpc("shopnova_admin_update_order_status",{p_order_id:orderId,p_new_status:select.value});
+ if(error){alert("Order update blocked: "+error.message);return}
+ toast("Order status updated");
+ const host=document.getElementById("staffPortalContent");
+ const target=document.getElementById("staffOperationsOrders");
+ if(target){target.innerHTML='<div class="notice">Refreshing…</div>';const result=await db.rpc("bazarika_staff_operations_orders");if(result.error){target.innerHTML='<div class="notice danger">Refresh failed.</div>';return}const rows=Array.isArray(result.data)?result.data:[];target.innerHTML=rows.length?'<div class="notice">Order status saved. Close and reopen the portal to reload the table.</div>':'<p class="muted">No recent orders.</p>';}
 }
 async function renderOwnerStaffControl(host){
  const roles=[
