@@ -536,17 +536,14 @@ async function reviewSeller(id,status){if(status==='suspended'&&!confirm('Suspen
 async function updateOrder(id){
  const status=document.getElementById("orderStatus-"+id)?.value;
  if(!status)return;
- const {data:current,error:readError}=await db.from("orders").select("status").eq("id",id).maybeSingle();
- if(readError||!current){alert(readError?.message||"Order not found.");return}
- if(current.status===status){toast("Order already has this status");return}
- if(status==="cancelled"&&!confirm("Cancel this order? Confirm only if cancellation has been reviewed."))return;
- const {error:updateError}=await db.from("orders").update({status,updated_at:new Date().toISOString()}).eq("id",id);
- if(updateError){alert("Order status update failed: "+updateError.message);return}
- const {error:historyError}=await db.from("shopnova_order_status_history").insert({order_id:id,old_status:current.status,new_status:status,actor_id:user.id});
- if(historyError){alert("Order status was updated, but its history entry could not be saved. Please review the audit history: "+historyError.message);await adminTab("orders");return}
- toast("Order status updated and recorded in history");
+ if(status==="cancelled"&&!confirm("Cancel this unpaid order? Reserved stock will be restored automatically."))return;
+ const {data,error}=await db.rpc("shopnova_admin_update_order_status",{p_order_id:id,p_new_status:status});
+ if(error){alert("Order status update failed: "+error.message);return}
+ if(!data?.success){alert("Order status could not be updated.");return}
+ toast(data.unchanged?"Order already has this status":"Order status updated and audit history saved");
  await adminTab("orders");
 }
+
 function filterAdminOrders(){
  const q=(document.getElementById("adminOrderSearch")?.value||"").trim().toLowerCase();
  const status=document.getElementById("adminOrderFilter")?.value||"";
