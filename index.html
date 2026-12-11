@@ -331,7 +331,7 @@ function refreshAccount(){let el=document.getElementById("accountText");if(el)el
 async function openCustomerAccount(){
  if(!user){openAuth();return}
  const [{data:profile,error:profileError},{data:addresses,error:addressError}]=await Promise.all([
-  db.from("profiles").select("id,full_name,phone,avatar_url").eq("id",user.id).maybeSingle(),
+  db.from("profiles").select("id,full_name,phone,phone_verified_at,avatar_url").eq("id",user.id).maybeSingle(),
   db.from("addresses").select("id,recipient_name,phone,address_line,area,city,postal_code,country,is_default,created_at").eq("user_id",user.id).order("is_default",{ascending:false}).order("created_at",{ascending:false})
  ]);
  if(profileError||addressError){alert("Account details could not be loaded: "+(profileError||addressError).message);return}
@@ -339,16 +339,56 @@ async function openCustomerAccount(){
  modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your Bazarika account.</p>
  <div class="field"><label>Full name</label><input id="profileFullName" maxlength="120" value="${escapeHTML(p.full_name||"")}" placeholder="Your full name"></div>
  <div class="field"><label>Phone number</label><input id="profilePhone" maxlength="20" value="${escapeHTML(p.phone||"")}" placeholder="01XXXXXXXXX"></div>
- <button class="primary" onclick="saveCustomerProfile()">Save profile</button>
+ <div class="muted" id="phoneVerifyStatus" style="margin:6px 0 10px">${p.phone_verified_at?"Verified phone number":"Phone number not verified"}</div>
+ <button class="navbtn" onclick="sendCustomerPhoneOtp()">Send phone verification code</button>
+ <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter SMS code"></div><button class="primary" onclick="verifyCustomerPhoneOtp()">Verify phone</button></div>
+ <button class="primary" style="margin-top:10px" onclick="saveCustomerProfile()">Save name</button>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}`);
 }
 async function saveCustomerProfile(){
- const full_name=document.getElementById("profileFullName")?.value.trim()||"",phone=document.getElementById("profilePhone")?.value.trim()||"";
- if(full_name.length>120||phone.length>20){alert("Please check your name and phone number.");return}
- const {error}=await db.from("profiles").upsert({id:user.id,full_name:full_name||null,phone:phone||null,updated_at:new Date().toISOString()},{onConflict:"id"});
+ const full_name=document.getElementById("profileFullName")?.value.trim()||"";
+ if(full_name.length>120){alert("Please check your name.");return}
+ const {error}=await db.from("profiles").upsert({id:user.id,full_name:full_name||null,updated_at:new Date().toISOString()},{onConflict:"id"});
  if(error){alert("Profile could not be saved: "+error.message);return}
- toast("Profile saved");await openCustomerAccount();
+ toast("Name saved");await openCustomerAccount();
+}
+function normalizeBazarikaPhone(value){
+ const raw=String(value||"").replace(/[\s()-]/g,"");
+ if(/^01[3-9]\d{8}$/.test(raw))return "+88"+raw;
+ if(/^8801[3-9]\d{8}$/.test(raw))return "+"+raw;
+ if(/^\+8801[3-9]\d{8}$/.test(raw))return raw;
+ return null;
+}
+async function sendCustomerPhoneOtp(){
+ const input=document.getElementById("profilePhone");
+ const phone=normalizeBazarikaPhone(input?.value);
+ const status=document.getElementById("phoneVerifyStatus");
+ if(!phone){if(status)status.textContent="Enter a valid Bangladesh mobile number.";return}
+ if(!user||!db)return;
+ if(status)status.textContent="Sending verification code…";
+ try{
+  const {error}=await db.auth.updateUser({phone});
+  if(error){if(status)status.textContent="Could not send code: "+error.message;return}
+  const wrap=document.getElementById("phoneOtpWrap");
+  if(wrap)wrap.style.display="block";
+  if(status)status.textContent="Verification code sent. Check your SMS.";
+ }catch(error){if(status)status.textContent="SMS verification is unavailable. Please try again later."}
+}
+async function verifyCustomerPhoneOtp(){
+ const phone=normalizeBazarikaPhone(document.getElementById("profilePhone")?.value);
+ const token=(document.getElementById("profilePhoneOtp")?.value||"").replace(/\D/g,"");
+ const status=document.getElementById("phoneVerifyStatus");
+ if(!phone||token.length!==6){if(status)status.textContent="Enter a valid phone number and 6-digit code.";return}
+ if(status)status.textContent="Verifying phone number…";
+ try{
+  const {error}=await db.auth.verifyOtp({phone,token,type:"phone_change"});
+  if(error){if(status)status.textContent="Verification failed: "+error.message;return}
+  const {data}=await db.auth.getUser();
+  user=data.user||user;
+  toast("Phone number verified");
+  await openCustomerAccount();
+ }catch(error){if(status)status.textContent="Could not verify this code. Please try again."}
 }
 async function customerAddressForm(addressId=null){
  let a=null;
