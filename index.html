@@ -17,6 +17,7 @@
 <header class="header"><div class="wrap nav">
  <div class="logo">Shop<span>Nova</span></div>
  <div class="search"><span>⌕</span><input id="searchInput" placeholder="Search products, brands and more..." oninput="renderProducts()"></div>
+ <button class="navbtn" onclick="openWishlist()">♡ Wishlist</button>
  <button class="navbtn" onclick="openAuth()">Account</button>
  <button class="navbtn" onclick="openCart()">Cart <span id="cartCount">0</span></button>
  <button class="primary" onclick="openAdmin()">Admin</button>
@@ -34,7 +35,7 @@
 <div class="modalback hidden" id="modalBack" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
 <script>
 const CONFIG={SUPABASE_URL:"https://dqijdkmobvcjojckgbvg.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_gg5mCVIZyyXmIntU7DsSQQ_tbhK68tN"};
-let db=null,user=null,products=[],activeCategory="All",cart=JSON.parse(localStorage.getItem("shopnova_cart")||"[]");
+let db=null,user=null,products=[],activeCategory="All",cart=JSON.parse(localStorage.getItem("shopnova_cart")||"[]");,wishlistIds=new Set()
 const demoProducts=[
 {id:"d1",name:"Wireless Bluetooth Headphones",category:"Electronics",price:1850,stock:18,emoji:"🎧",description:"Comfortable wireless sound for everyday use."},
 {id:"d2",name:"Everyday Smart Watch",category:"Electronics",price:2450,stock:12,emoji:"⌚",description:"A clean, modern smartwatch for daily routines."},
@@ -48,9 +49,35 @@ const demoProducts=[
 function money(n){return "৳"+Number(n||0).toLocaleString("en-BD")}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
-async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,stock_quantity,image_url,category_id,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("ShopNova products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}renderCategories();renderProducts()}
+async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,stock_quantity,image_url,category_id,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("ShopNova products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
 function renderCategories(){let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="cat ${activeCategory===c?"active":""}" onclick="activeCategory='${escapeHTML(c)}';renderCategories();renderProducts()">${escapeHTML(c)}</button>`).join("")}
-function renderProducts(){let q=(document.getElementById("searchInput")?.value||"").toLowerCase();let list=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(`${p.name} ${p.category} ${p.description||""}`).toLowerCase().includes(q));document.getElementById("productCount").textContent=list.length+" items";document.getElementById("productGrid").innerHTML=list.map(p=>`<article class="card"><div class="photo">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover">`:escapeHTML(p.emoji||"📦")}</div><div class="pbody"><div class="tag">${escapeHTML(p.category||"General")}</div><p class="pname">${escapeHTML(p.name)}</p><div class="price">${money(p.price)}</div><div class="muted" style="font-size:12px">${Number(p.stock??0)>0?"In stock":"Out of stock"}</div><button class="navbtn" onclick="openProductReviews('${escapeHTML(p.id)}')">Reviews</button><button class="add" ${Number(p.stock??0)<=0?"disabled":""} onclick="addCart('${escapeHTML(p.id)}')">Add to cart</button></div></article>`).join("")||'<div class="empty">No products found. Try another search.</div>'}
+async function loadWishlistIds(){
+ if(!db||!user){wishlistIds=new Set();return}
+ const {data,error}=await db.from("shopnova_wishlist").select("product_id").eq("user_id",user.id);
+ if(error){console.error("Wishlist load failed:",error.message);return}
+ wishlistIds=new Set((data||[]).map(x=>String(x.product_id)));
+}
+async function toggleWishlist(productId){
+ if(!user){openAuth();toast("Sign in to save products");return}
+ const id=String(productId);
+ if(wishlistIds.has(id)){
+  const {error}=await db.from("shopnova_wishlist").delete().eq("user_id",user.id).eq("product_id",productId);
+  if(error){alert("Could not remove saved product: "+error.message);return}
+  wishlistIds.delete(id);toast("Removed from wishlist");
+ }else{
+  const {error}=await db.from("shopnova_wishlist").insert({user_id:user.id,product_id:productId});
+  if(error){alert("Could not save product: "+error.message);return}
+  wishlistIds.add(id);toast("Added to wishlist");
+ }
+ renderProducts();
+}
+async function openWishlist(){
+ if(!user){openAuth();return}
+ await loadWishlistIds();
+ const saved=products.filter(p=>wishlistIds.has(String(p.id)));
+ modal('<h2>My Wishlist</h2><p class="muted">'+saved.length+' saved products</p>'+(saved.length?saved.map(p=>'<div class="cartline"><div><b>'+escapeHTML(p.name)+'</b><div>'+money(p.price)+'</div></div><div><button class="navbtn" onclick="toggleWishlist(\''+p.id+'\');openWishlist()">Remove</button> <button class="add" onclick="addCart(\''+p.id+'\')">Add to cart</button></div></div>').join(''):'<div class="empty">Your wishlist is empty. Save products you like while browsing.</div>');
+}
+function renderProducts(){let q=(document.getElementById("searchInput")?.value||"").toLowerCase();let list=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(`${p.name} ${p.category} ${p.description||""}`).toLowerCase().includes(q));document.getElementById("productCount").textContent=list.length+" items";document.getElementById("productGrid").innerHTML=list.map(p=>`<article class="card"><div class="photo">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover">`:escapeHTML(p.emoji||"📦")}</div><div class="pbody"><div class="tag">${escapeHTML(p.category||"General")}</div><p class="pname">${escapeHTML(p.name)}</p><div class="price">${money(p.price)}</div><div class="muted" style="font-size:12px">${Number(p.stock??0)>0?"In stock":"Out of stock"}</div><button class="navbtn" onclick="toggleWishlist('${escapeHTML(p.id)}')">${wishlistIds.has(String(p.id))?"♥ Saved":"♡ Save"}</button><button class="navbtn" onclick="openProductReviews('${escapeHTML(p.id)}')">Reviews</button><button class="add" ${Number(p.stock??0)<=0?"disabled":""} onclick="addCart('${escapeHTML(p.id)}')">Add to cart</button></div></article>`).join("")||'<div class="empty">No products found. Try another search.</div>'}
 function addCart(id){let p=products.find(x=>String(x.id)===String(id));if(!p)return;let line=cart.find(x=>String(x.id)===String(id));if(line)line.qty++;else cart.push({id:p.id,name:p.name,price:Number(p.price),qty:1});saveCart();toast("Added to cart")}
 function saveCart(){localStorage.setItem("shopnova_cart",JSON.stringify(cart));updateCart()}
 function updateCart(){document.getElementById("cartCount").textContent=cart.reduce((a,x)=>a+x.qty,0)}
