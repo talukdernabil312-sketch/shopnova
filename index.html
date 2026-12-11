@@ -594,7 +594,7 @@ async function adminTab(which,existing){
   const {data,error}=await db.from('shopnova_sellers').select('user_id,store_name,phone,description,status,created_at').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
   const rows=data||[];
-  body.innerHTML='<p class="muted">Approve or reject applications. You can also suspend an approved seller or restore a suspended seller.</p><div class="adminstats"><div class="stat"><span class="muted">Total sellers</span><b>'+rows.length+'</b></div><div class="stat"><span class="muted">Pending review</span><b>'+rows.filter(x=>x.status==='pending').length+'</b></div><div class="stat"><span class="muted">Approved</span><b>'+rows.filter(x=>x.status==='approved').length+'</b></div></div><div class="field"><label>Search store / phone / seller ID</label><input id="adminSellerSearch" placeholder="Search sellers..." oninput="filterAdminSellers()"></div><div class="tablewrap"><table><thead><tr><th>Store / Seller</th><th>Phone</th><th>Description</th><th>Applied</th><th>Status / action</th></tr></thead><tbody id="adminSellerRows">'+rows.map(x=>'<tr data-search="'+escapeHTML([x.store_name,x.phone,x.user_id].join(' ').toLowerCase())+'"><td><b>'+escapeHTML(x.store_name)+'</b><br><small>'+escapeHTML(x.user_id)+'</small></td><td>'+escapeHTML(x.phone||'—')+'</td><td>'+escapeHTML(x.description||'—')+'</td><td>'+new Date(x.created_at).toLocaleDateString()+'</td><td><b>'+escapeHTML(x.status)+'</b><br>'+(x.status==='pending'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Approve</button> <button onclick="reviewSeller(\''+x.user_id+'\',\'rejected\')">Reject</button>':x.status==='approved'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'suspended\')">Suspend</button>':x.status==='suspended'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Restore seller</button>':'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Approve again</button>')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty">No seller applications yet.</div>');
+  body.innerHTML='<p class="muted">Approve or reject applications. You can also suspend an approved seller or restore a suspended seller.</p><div class="adminstats"><div class="stat"><span class="muted">Total sellers</span><b>'+rows.length+'</b></div><div class="stat"><span class="muted">Pending review</span><b>'+rows.filter(x=>x.status==='pending').length+'</b></div><div class="stat"><span class="muted">Approved</span><b>'+rows.filter(x=>x.status==='approved').length+'</b></div></div><button class="navbtn" onclick="loadSellerKycAdmin()">Load seller identity verification</button><div id="sellerKycReview" style="margin:14px 0"></div><div class="field"><label>Search store / phone / seller ID</label><input id="adminSellerSearch" placeholder="Search sellers..." oninput="filterAdminSellers()"></div><div class="tablewrap"><table><thead><tr><th>Store / Seller</th><th>Phone</th><th>Description</th><th>Applied</th><th>Status / action</th></tr></thead><tbody id="adminSellerRows">'+rows.map(x=>'<tr data-search="'+escapeHTML([x.store_name,x.phone,x.user_id].join(' ').toLowerCase())+'"><td><b>'+escapeHTML(x.store_name)+'</b><br><small>'+escapeHTML(x.user_id)+'</small></td><td>'+escapeHTML(x.phone||'—')+'</td><td>'+escapeHTML(x.description||'—')+'</td><td>'+new Date(x.created_at).toLocaleDateString()+'</td><td><b>'+escapeHTML(x.status)+'</b><br>'+(x.status==='pending'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Approve</button> <button onclick="reviewSeller(\''+x.user_id+'\',\'rejected\')">Reject</button>':x.status==='approved'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'suspended\')">Suspend</button>':x.status==='suspended'?'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Restore seller</button>':'<button onclick="reviewSeller(\''+x.user_id+'\',\'approved\')">Approve again</button>')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty">No seller applications yet.</div>');
  }else if(which==='customers'){
   const {data,error}=await db.from('profiles').select('id,full_name,phone,created_at').order('created_at',{ascending:false}).limit(500);
   if(error){body.textContent='Customer directory could not be loaded: '+error.message;return}
@@ -800,8 +800,74 @@ async function openSeller(){
  if(!user){openAuth();return}
  const {data,error}=await db.from("shopnova_sellers").select("user_id,store_name,phone,description,status").eq("user_id",user.id).maybeSingle();
  if(error){alert("Seller profile could not be loaded: "+error.message);return}
- if(data){document.getElementById("sellerStatus").textContent="Seller application: "+data.status+" · "+data.store_name;toast("Your seller status: "+data.status);return}
+ if(data){document.getElementById("sellerStatus").textContent="Seller application: "+data.status+" · "+data.store_name;await openSellerKyc();return}
  modal(`<h2>Apply to become a seller</h2><p class="muted">Your store will be reviewed by Bazarika before you can publish products.</p><div class="field"><label>Store name</label><input id="sName" maxlength="80" placeholder="Your store name"></div><div class="field"><label>Phone number</label><input id="sPhone" maxlength="20" placeholder="01XXXXXXXXX"></div><div class="field"><label>Store description</label><textarea id="sDesc" maxlength="500" placeholder="What will you sell?"></textarea></div><button class="primary" style="width:100%" onclick="submitSellerApplication()">Submit application</button>`);
+}
+async function openSellerKyc(){
+ const {data,error}=await db.from("shopnova_seller_kyc").select("status,admin_note,submitted_at").eq("user_id",user.id).maybeSingle();
+ if(error){alert("Verification status could not be loaded: "+error.message);return}
+ if(data){modal("<h2>Seller identity verification</h2><div class='notice'>Your verification status: <b>"+escapeHTML(data.status)+"</b></div>"+(data.admin_note?"<p>Admin note: "+escapeHTML(data.admin_note)+"</p>":"")+"<p class='muted'>Submitted: "+new Date(data.submitted_at).toLocaleString()+"</p>");return}
+ modal(`<h2>Seller identity verification</h2><p class="muted">Submit your identity details for seller review.</p>
+ <div class="field"><label>Legal name</label><input id="kycLegalName" maxlength="120"></div>
+ <div class="field"><label>Business type</label><select id="kycBusinessType"><option value="individual">Individual</option><option value="sole_proprietor">Sole proprietor</option><option value="company">Registered company</option></select></div>
+ <div class="field"><label>Business address</label><textarea id="kycAddress" maxlength="500"></textarea></div>
+ <div class="field"><label>Last 4 digits of NID</label><input id="kycNidLast4" inputmode="numeric" maxlength="4"></div>
+ <div class="field"><label>Identity document (PDF/JPG/PNG/WEBP, max 5 MB)</label><input id="kycNidFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+ <div class="field"><label>Trade license (optional)</label><input id="kycTradeFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+ <p class="muted">Documents are stored privately and can only be reviewed by you and authorized admins.</p>
+ <button class="primary" onclick="submitSellerKyc()">Submit verification</button><div id="kycMessage" class="muted"></div>`);
+}
+async function uploadSellerKycFile(file,label){
+ if(!file)return null;
+ if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>5242880)throw new Error(label+" must be PDF/JPG/PNG/WEBP under 5 MB.");
+ const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"");
+ const path=user.id+"/"+crypto.randomUUID()+"."+ext;
+ const {error}=await db.storage.from("bazarika-seller-kyc").upload(path,file,{upsert:false,contentType:file.type});
+ if(error)throw error;return path;
+}
+async function submitSellerKyc(){
+ const msg=document.getElementById("kycMessage");
+ const legal_name=document.getElementById("kycLegalName")?.value.trim()||"";
+ const business_type=document.getElementById("kycBusinessType")?.value||"individual";
+ const business_address=document.getElementById("kycAddress")?.value.trim()||"";
+ const nid_last4=(document.getElementById("kycNidLast4")?.value||"").replace(/\D/g,"");
+ const nidFile=document.getElementById("kycNidFile")?.files?.[0],tradeFile=document.getElementById("kycTradeFile")?.files?.[0];
+ if(legal_name.length<2||!business_address||nid_last4.length!==4||!nidFile){msg.textContent="Complete required fields and attach your ID document.";return}
+ const button=document.querySelector("#modal .primary");if(button)button.disabled=true;msg.textContent="Uploading securely…";
+ try{
+  const nid_document_path=await uploadSellerKycFile(nidFile,"Identity document");
+  const trade_license_path=await uploadSellerKycFile(tradeFile,"Trade license");
+  const {error}=await db.from("shopnova_seller_kyc").insert({user_id:user.id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status:"pending"});
+  if(error)throw error;
+  modal("<h2>Verification submitted</h2><p>Your documents are submitted for admin review. Product publishing remains locked until seller approval.</p>");
+ }catch(error){msg.textContent="Submission failed: "+error.message}
+ finally{if(button)button.disabled=false}
+}
+async function openSellerKycDocument(path){
+ if(user?.app_metadata?.role!=="admin")return;
+ const {data,error}=await db.storage.from("bazarika-seller-kyc").createSignedUrl(path,60);
+ if(error){alert(error.message);return}window.open(data.signedUrl,"_blank","noopener");
+}
+async function reviewSellerKyc(userId,status){
+ const note=document.getElementById("kyc-admin-note-"+userId)?.value.trim()||"";
+ if(!["under_review","approved","rejected"].includes(status))return;
+ if(status==="rejected"&&note.length<5){alert("Add a reason before rejecting.");return}
+ const {error}=await db.from("shopnova_seller_kyc").update({status,admin_note:note||null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("user_id",userId);
+ if(error){alert(error.message);return}
+ if(status==="approved"){
+  const {error:sellerError}=await db.from("shopnova_sellers").update({status:"approved",updated_at:new Date().toISOString()}).eq("user_id",userId);
+  if(sellerError){alert("KYC saved but seller approval failed: "+sellerError.message);return}
+ }
+ toast("Verification updated");adminTab("sellers");
+}
+async function loadSellerKycAdmin(){
+ if(user?.app_metadata?.role!=="admin"){alert("Admin access required.");return}
+ const host=document.getElementById("sellerKycReview");if(!host)return;
+ host.textContent="Loading…";
+ const {data,error}=await db.from("shopnova_seller_kyc").select("user_id,legal_name,business_type,business_address,nid_last4,nid_document_path,trade_license_path,status,admin_note,submitted_at").order("submitted_at",{ascending:false});
+ if(error){host.textContent=error.message;return}
+ const rows=data||[];
+ host.innerHTML="<h3>Seller identity verification</h3>"+(rows.length?rows.map(x=>"<div class='panel'><b>"+escapeHTML(x.legal_name)+"</b> · "+escapeHTML(x.business_type)+"<p>"+escapeHTML(x.business_address)+" · NID ending "+escapeHTML(x.nid_last4)+"</p><p>Status: <b>"+escapeHTML(x.status)+"</b></p><button onclick='openSellerKycDocument(\""+escapeHTML(x.nid_document_path)+"\")'>Open ID document</button>"+(x.trade_license_path?" <button onclick='openSellerKycDocument(\""+escapeHTML(x.trade_license_path)+"\")'>Open trade license</button>":"")+"<div class='field'><label>Admin note</label><input id='kyc-admin-note-"+x.user_id+"' maxlength='1000' value='"+escapeHTML(x.admin_note||"")+"'></div>"+(x.status==="pending"||x.status==="under_review"?"<button onclick='reviewSellerKyc(\""+x.user_id+"\",\"under_review\")'>Reviewing</button> <button class='primary' onclick='reviewSellerKyc(\""+x.user_id+"\",\"approved\")'>Approve KYC & seller</button> <button onclick='reviewSellerKyc(\""+x.user_id+"\",\"rejected\")'>Reject</button>":"")+"</div>").join(""):"<div class='empty'>No submissions yet.</div>");
 }
 async function submitSellerApplication(){
  const store_name=document.getElementById("sName").value.trim(),phone=document.getElementById("sPhone").value.trim(),description=document.getElementById("sDesc").value.trim();
