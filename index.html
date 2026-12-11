@@ -7,7 +7,7 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Bazarika"><meta property="og:title" content="Bazarika — Shop the Better Way"><meta property="og:description" content="বাংলার হাট, সবার বাজার। Discover, shop and sell with Bazarika.">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Bazarika — Shop the Better Way"><meta name="twitter:description" content="Discover, shop and sell with confidence on Bazarika.">
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Supabase client loads asynchronously from init() so a slow CDN cannot blank the storefront. -->
 <style>
 .skip-link{position:absolute;left:12px;top:-60px;z-index:100;background:#fff;color:#25215d;padding:10px 14px;border-radius:9px;box-shadow:var(--shadow)}.skip-link:focus{top:12px}
 :root{--ink:#152d2b;--muted:#647875;--line:#e4ece8;--bg:#f5f8f5;--brand:#0f766e;--brand2:#115e59;--white:#fff;--green:#16845b;--gold:#f5b94c;--shadow:0 14px 38px #103c3a12}
@@ -114,7 +114,43 @@ const demoProducts=[
 ];
 function money(n){return "৳"+Number(n||0).toLocaleString("en-BD")}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function init(){document.getElementById("year").textContent=new Date().getFullYear();updateCart();if(CONFIG.SUPABASE_URL.startsWith("https://")&&window.supabase){db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});db.auth.getSession().then(({data})=>{user=data.session?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts()});db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();if(user)loadWishlistIds()})}else{products=demoProducts;renderCategories();renderProducts();document.getElementById("accountText").textContent="Demo mode: connect your own Supabase project to enable real accounts and secure order storage."}}
+function init(){
+ document.getElementById("year").textContent=new Date().getFullYear();
+ updateCart();
+ // Render the storefront immediately; third-party auth must never block the page.
+ products=demoProducts;
+ renderCategories();
+ renderProducts();
+ const accountText=document.getElementById("accountText");
+ const startAuth=()=>{
+  if(!window.supabase){
+   if(accountText)accountText.textContent="Account services are temporarily unavailable. Please refresh and try again.";
+   return;
+  }
+  try{
+   db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+   db.auth.getSession().then(({data,error})=>{
+    if(error)console.warn("Bazarika session restore:",error.message);
+    user=data?.session?.user||null;
+    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadProducts();
+   }).catch(error=>console.error("Bazarika auth startup:",error));
+   db.auth.onAuthStateChange((_e,s)=>{
+    user=s?.user||null;refreshAccount();refreshNotificationCount();bindNotificationRealtime();
+    if(user)loadWishlistIds();
+   });
+  }catch(error){
+   console.error("Bazarika auth initialization:",error);
+   if(accountText)accountText.textContent="Account services could not start. Please refresh and try again.";
+  }
+ };
+ if(window.supabase){startAuth();return}
+ const loader=document.createElement("script");
+ loader.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+ loader.async=true;
+ loader.onload=startAuth;
+ loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
+ document.head.appendChild(loader);
+}
 async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,category_id,seller_id,is_featured,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("Bazarika products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
 function renderCategories(){let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="cat ${activeCategory===c?"active":""}" onclick="activeCategory='${escapeHTML(c)}';renderCategories();renderProducts()">${escapeHTML(c)}</button>`).join("")}
 async function loadWishlistIds(){
