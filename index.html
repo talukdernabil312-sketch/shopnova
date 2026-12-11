@@ -81,6 +81,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  <button class="navbtn" onclick="openAuth()">Account</button>
  <button class="navbtn" onclick="openCart()">Cart <span id="cartCount">0</span></button>
  <button class="primary" id="adminNavBtn" onclick="openAdmin()" style="display:none">Admin</button>
+ <button class="navbtn" id="staffPortalNavBtn" onclick="openStaffPortal()" style="display:none">Private Staff Portal</button>
 </div></header>
 <a href="#products" class="skip-link">Skip to products</a>
 <main class="wrap" id="main-content">
@@ -92,6 +93,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <section class="panel hidden" id="comparePanel"><div class="section-head"><div><h2>Product comparison</h2><div class="muted" id="compareSummary">Compare up to three products side by side</div></div><button class="primary" onclick="openProductComparison()">Compare now</button></div><div id="compareSelection" class="muted"></div></section>
 <section class="panel" id="accountPanel"><div class="section-head"><div><h2>Your Bazarika account</h2><div class="muted" id="accountText">Sign in to view your orders and manage your profile.</div></div><button class="primary" onclick="openAuth()">Sign in / Register</button></div><div class="tabbar"><button class="navbtn" onclick="customerOrders()">My orders</button><button class="navbtn" onclick="openCustomerAccount()">Profile & addresses</button><button class="navbtn" onclick="openSupport()">Customer support</button><button class="navbtn" onclick="openSeller()">Sell on Bazarika</button><button class="navbtn" onclick="sellerDashboard()">Seller dashboard</button></div><div id="sellerStatus" class="muted">Become a seller and reach customers across Bangladesh.</div></section>
 <section class="panel hidden" id="adminPanel"><div class="section-head"><div><h2>Owner dashboard</h2><div class="muted">Bazarika management centre</div></div><button class="navbtn" onclick="closeAdmin()">Close</button></div><div id="adminContent"></div></section>
+<section class="panel hidden" id="staffPortalPanel" aria-label="Private staff workspace"><div class="section-head"><div><h2 id="staffPortalTitle">Private Staff Portal</h2><div class="muted">Restricted workspace · visible only to the owner and assigned staff</div></div><button class="navbtn" onclick="closeStaffPortal()">Close</button></div><div id="staffPortalContent"></div></section>
 </main>
 <footer class="footer"><div class="wrap"><div class="logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 18 20 5l16 13v18H4z" fill="#f5b94c"/><path d="M14 36V22h12v14M2 18h36" fill="none" stroke="#103c3a" stroke-width="3.4" stroke-linejoin="round"/></svg></span><span class="brand-word">Bazar<span>ika</span></span></div><p>Shopping made simple.</p><small>© <span id="year"></span> Bazarika. A marketplace for customers and independent sellers across Bangladesh.</small></div></footer>
 
@@ -362,7 +364,7 @@ async function markAllNotificationsRead(){
  await refreshNotificationCount();openNotifications();
 }
 function isBazarikaEmailVerified(account=user){return !!(account?.email_confirmed_at||account?.confirmed_at)}
-function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?(isBazarikaEmailVerified()?"Signed in · Email verified":"Signed in · Email not verified"):"Sign in to view your orders and manage your profile.";refreshBazarikaEmailStatus();let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none"}
+function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?(isBazarikaEmailVerified()?"Signed in · Email verified":"Signed in · Email not verified"):"Sign in to view your orders and manage your profile.";refreshBazarikaEmailStatus();let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none";refreshStaffPortalVisibility()}
 async function resendBazarikaEmailVerification(){
  const msg=document.getElementById("emailVerifyMessage");
  if(!db||!user?.email){if(msg)msg.textContent="Please sign in again before requesting verification.";return}
@@ -781,6 +783,75 @@ async function reviewBazarikaDeletion(id,status){
  if(error){alert('Could not update deletion request: '+error.message);return}
  toast('Deletion request updated');await adminTab('deletions');
 }
+
+let bazarikaStaffAccess=null;
+async function refreshStaffPortalVisibility(){
+ const btn=document.getElementById("staffPortalNavBtn");
+ if(!btn)return;
+ btn.style.display="none";
+ bazarikaStaffAccess=null;
+ if(!db||!user)return;
+ try{
+  const {data,error}=await db.rpc("bazarika_my_staff_access");
+  if(error)throw error;
+  bazarikaStaffAccess=data||null;
+  if(data?.is_owner||data?.role)btn.style.display="inline-flex";
+ }catch(error){console.warn("Private staff access check:",error.message)}
+}
+function closeStaffPortal(){document.getElementById("staffPortalPanel")?.classList.add("hidden")}
+async function openStaffPortal(){
+ if(!db||!user){openAuth();return}
+ const panel=document.getElementById("staffPortalPanel"),host=document.getElementById("staffPortalContent");
+ panel.classList.remove("hidden");panel.scrollIntoView({behavior:"smooth"});
+ host.innerHTML='<div class="notice">Verifying your private staff access…</div>';
+ const {data,error}=await db.rpc("bazarika_my_staff_access");
+ if(error||(!data?.is_owner&&!data?.role)){
+  panel.classList.add("hidden");toast("Access denied");return;
+ }
+ bazarikaStaffAccess=data;
+ if(data.is_owner){
+  document.getElementById("staffPortalTitle").textContent="Owner Control Centre";
+  await renderOwnerStaffControl(host);
+ }else{
+  document.getElementById("staffPortalTitle").textContent="Private Staff Workspace";
+  host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only the tasks assigned to your position will be available here. Owner-only settings and staff management are not accessible to staff accounts.</p>';
+ }
+}
+async function renderOwnerStaffControl(host){
+ const roles=[
+  ["operations_manager","Operations Manager"],["finance_manager","Finance Manager"],
+  ["marketing_manager","Marketing Manager"],["customer_support","Customer Support"],
+  ["product_moderator","Product Moderator"],["seller_manager","Seller Manager"],["analyst","Analyst"]
+ ];
+ const {data,error}=await db.rpc("bazarika_owner_list_staff");
+ if(error){host.innerHTML='<div class="notice danger">Staff list could not be loaded.</div>';return}
+ host.innerHTML='<div class="notice"><strong>Owner-only area.</strong> This control centre is not shown to buyers, sellers, or public visitors. Staff members cannot open owner controls or assign roles.</div>'+
+ '<h3>Assign a staff role</h3><p class="muted">Enter the account UUID of an already registered team member. Never share your owner password or OTP.</p>'+
+ '<label>Team member account UUID<input id="bazarikaStaffUserId" autocomplete="off" placeholder="User UUID"></label>'+
+ '<label>Position<select id="bazarikaStaffRole">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join("")+'</select></label>'+
+ '<label>Reason (optional)<input id="bazarikaStaffReason" maxlength="500" placeholder="Why this access is needed"></label>'+
+ '<button class="primary" id="bazarikaAssignStaffBtn" onclick="assignBazarikaStaff()">Assign role</button>'+
+ '<h3 style="margin-top:24px">Team access list</h3>'+
+ (data?.length?'<div class="table-wrap"><table><thead><tr><th>Member</th><th>Position</th><th>Status</th><th>Action</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+escapeHTML(x.full_name||x.email||x.user_id)+'</td><td>'+escapeHTML(x.role_key)+'</td><td>'+(x.is_active?'Active':'Revoked')+'</td><td>'+(x.is_active?'<button class="navbtn" onclick="revokeBazarikaStaff(\''+x.user_id+'\')">Remove access</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No staff members have been assigned yet.</p>')+
+ '<p class="muted">Owner identity and full administrative authority remain separate from every staff position.</p>';
+}
+async function assignBazarikaStaff(){
+ const id=document.getElementById("bazarikaStaffUserId")?.value.trim();
+ const role=document.getElementById("bazarikaStaffRole")?.value;
+ const reason=document.getElementById("bazarikaStaffReason")?.value.trim()||null;
+ if(!id){alert("Enter the registered team member account UUID.");return}
+ if(!confirm("Assign the selected limited staff role to this account?"))return;
+ const {data,error}=await db.rpc("bazarika_owner_assign_staff",{p_user_id:id,p_role_key:role,p_reason:reason});
+ if(error||!data?.success){alert("Staff role could not be assigned: "+(error?.message||"Please verify the account UUID."));return}
+ toast("Staff role assigned");await renderOwnerStaffControl(document.getElementById("staffPortalContent"));
+}
+async function revokeBazarikaStaff(id){
+ if(!confirm("Immediately revoke this member's Bazarika staff role?"))return;
+ const {data,error}=await db.rpc("bazarika_owner_revoke_staff",{p_user_id:id,p_reason:"Revoked by owner"});
+ if(error||!data?.success){alert("Access could not be revoked: "+(error?.message||data?.message||"Unknown error"));return}
+ toast("Staff access revoked");await renderOwnerStaffControl(document.getElementById("staffPortalContent"));
+}
+
 function openAdmin(){document.getElementById("adminPanel").classList.remove("hidden");document.getElementById("adminPanel").scrollIntoView({behavior:"smooth"});renderAdmin()}
 function closeAdmin(){document.getElementById("adminPanel").classList.add("hidden")}
 async function renderAdmin(){let el=document.getElementById("adminContent");if(!db||!user){el.innerHTML='<div class="notice">Owner dashboard: sign in with the Bazarika owner account.</div><button class="primary" onclick="openAuth()">Sign in</button>';return}if(user.app_metadata?.role!=="admin"){el.innerHTML='<div class="notice danger">Access denied. This account does not have the Bazarika admin role.</div>';return}let [{count:pc},{count:oc},{data:orders}]=await Promise.all([db.from("products").select("*",{count:"exact",head:true}),db.from("orders").select("*",{count:"exact",head:true}),db.from("orders").select("*").order("created_at",{ascending:false}).limit(20)]);el.innerHTML=`<div class="adminstats"><div class="stat"><span class="muted">Products</span><b>${pc||0}</b></div><div class="stat"><span class="muted">Orders</span><b>${oc||0}</b></div><div class="stat"><span class="muted">Latest orders</span><b>${orders?.length||0}</b></div></div><div class="tabbar"><button class="active" onclick="adminTab('orders')">Orders</button><button onclick="adminTab('products')">Products</button><button onclick="adminTab('sellers')">Seller management</button><button onclick="adminTab('customers')">Customers</button><button onclick="adminTab('payouts')">Payout requests</button><button onclick="adminTab('finance')">Finance & Commission</button><button onclick="adminTab('returns')">Return requests</button><button onclick="adminTab('support')">Support tickets</button><button onclick="adminTab('reviews')">Product reviews</button><button onclick="adminTab('reports')">Product reports</button><button onclick="adminTab('coupons')">Coupons & Discounts</button><button onclick="adminTab('shipping')">Shipping & Delivery</button><button onclick="adminTab('tracking')">Courier Tracking</button><button onclick="adminTab('deliveryProofs')">Delivery Proof Review</button><button onclick="adminTab('security')">Security & Fraud</button><button onclick="adminTab('deletions')">Account deletion requests</button></div><div id="adminTabBody"></div>`;adminTab("orders",orders||[])}
