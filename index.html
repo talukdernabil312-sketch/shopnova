@@ -1126,7 +1126,8 @@ async function sellerUpdateProduct(id){
  try{
   const {data:currentProduct,error:currentError}=await db.from("products").select("gallery_images,image_url").eq("id",id).eq("seller_id",user.id).single();
   if(currentError)throw currentError;
-  const existingGallery=Array.isArray(currentProduct.gallery_images)&&currentProduct.gallery_images.length?currentProduct.gallery_images:[currentProduct.image_url].filter(Boolean);
+  const selectedNewPhotos=Array.from(document.getElementById("seImageFile")?.files||[]);
+  if(currentSellerEditGallery.length+selectedNewPhotos.length>8)throw new Error("Gallery can contain no more than 8 photos.");
   const uploadedGallery=await uploadBazarikaProductImages("seImageFile");
   const mergedGallery=[...new Set([...currentSellerEditGallery,...uploadedGallery])];
   if(mergedGallery.length>8)throw new Error("Gallery can contain no more than 8 photos.");
