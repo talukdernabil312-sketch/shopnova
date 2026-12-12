@@ -724,13 +724,14 @@ async function saveRecoveredPassword(){
   if(error){m.textContent='Could not update password. Request a new reset link and try again.';return}
   bazarikaRecoveryUpdateInProgress=false;
   m.textContent='Password updated. Securing other active sessions…';
-  const revoke=await db.auth.signOut({scope:'others'});
+  const revoke=await db.auth.signOut({scope:'global'});
   if(revoke.error){
-   m.textContent='Password updated, but other sessions could not be revoked. Review your active devices and sign out any you do not recognize.';
+   m.textContent='Password updated, but all sessions could not be revoked. Please sign out manually on every device and contact support if you suspect account access.';
    return;
   }
-  m.textContent='Password updated. Other refresh-token sessions have been signed out. Existing access tokens may remain valid until they expire.';
-  setTimeout(closeModal,2600);
+  bazarikaRecoveryUpdateInProgress=false;
+  m.textContent='Password updated. All refresh-token sessions have been signed out. Please sign in again with your new password. Existing access tokens may remain valid until they expire.';
+  setTimeout(()=>{closeModal();openAuth();},2200);
  }catch(e){m.textContent='Could not complete password recovery. Please try again.'}
  finally{if(b)b.disabled=false}
 }
