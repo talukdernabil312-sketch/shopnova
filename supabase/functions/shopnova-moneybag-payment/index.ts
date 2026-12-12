@@ -90,6 +90,13 @@ Deno.serve(async (req: Request) => {
     let payload: any;
     try { payload = JSON.parse(raw); } catch { return reply({ error: "Invalid webhook JSON" }, 400); }
     const eventType = req.headers.get("x-webhook-event-type") || payload.event_type || "";
+    const payloadDigest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)))]
+      .map(x => x.toString(16).padStart(2, "0")).join("");
+    const { data: shouldProcess, error: claimError } = await admin.rpc("bazarika_claim_moneybag_webhook_event", {
+      p_event_id: eventId, p_event_type: eventType || "unknown", p_payload_sha256: payloadDigest
+    });
+    if (claimError || typeof shouldProcess !== "boolean") return reply({ error: "Could not record webhook event" }, 500);
+    if (!shouldProcess) return reply({ received: true, processed: true, duplicate: true });
     if (eventType === "payment.success") {
       const d = payload.data || {};
       const reference = String(d.reference || payload.order_id || "");
@@ -97,6 +104,8 @@ Deno.serve(async (req: Request) => {
       const result = await verifyAndRecord(reference, transactionId);
       if (!result.ok) return reply({ received: false, verified: false, reason: result.error }, 502);
     }
+    const { error: completeError } = await admin.rpc("bazarika_complete_moneybag_webhook_event", { p_event_id: eventId });
+    if (completeError) return reply({ error: "Webhook verified but event completion needs retry" }, 502);
     return reply({ received: true, processed: true });
   }
 
