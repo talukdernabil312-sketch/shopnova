@@ -29,7 +29,7 @@ async function validWebhook(raw: string, signature: string, timestamp: string) {
 }
 async function verifyAndRecord(reference: string, transactionId: string) {
   if (!API_KEY || !reference || !transactionId) return { ok: false, error: "Missing payment configuration or reference" };
-  const { data: payment, error: findError } = await admin.from("payments").select("id,order_id,amount,status,provider_reference").eq("provider", "moneybag").eq("provider_reference", reference).maybeSingle();
+  const { data: payment, error: findError } = await admin.from("payments").select("id,order_id,amount,status,provider_reference,metadata").eq("provider", "moneybag").eq("provider_reference", reference).maybeSingle();
   if (findError || !payment) return { ok: false, error: "Payment record not found" };
   const response = await fetch(API_BASE + "/payments/verify/" + encodeURIComponent(transactionId), { headers: { "X-Merchant-API-Key": API_KEY, "Accept": "application/json" } });
   const result = await response.json().catch(() => ({}));
@@ -52,7 +52,13 @@ async function verifyAndRecord(reference: string, transactionId: string) {
     p_provider: "moneybag",
     p_metadata: { provider: "moneybag", transaction_id: transactionId, payment_method: data.payment_method || null, payment_reference_id: data.payment_reference_id || null, verified_at: new Date().toISOString(), environment: SANDBOX ? "sandbox" : "live" }
   });
-  if (settlementError || !settlement?.success) return { ok: false, error: "Payment settlement needs review" };
+  if (settlementError || !settlement?.success) {
+    await admin.from("payments").update({
+      updated_at: new Date().toISOString(),
+      metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, transaction_id: transactionId, verified_at: new Date().toISOString(), settlement_error: settlementError?.message || "Payment is no longer in a payable state" }
+    }).eq("id", payment.id);
+    return { ok: false, error: "Payment verified but requires manual settlement review" };
+  }
   return { ok: true, order_id: payment.order_id };
 }
 
