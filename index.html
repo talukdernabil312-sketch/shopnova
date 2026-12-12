@@ -2420,7 +2420,7 @@ async function sellerUpdateProduct(id){
  if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
  let productSaved=false,uploadedGallery=[];
  try{
-  const {data:currentProduct,error:currentError}=await db.from("products").select("gallery_images,image_url").eq("id",id).eq("seller_id",user.id).single();
+  const {data:currentProduct,error:currentError}=await db.from("products").select("gallery_images,image_url,stock_version").eq("id",id).eq("seller_id",user.id).single();
   if(currentError)throw currentError;
   const selectedNewPhotos=Array.from(document.getElementById("seImageFile")?.files||[]);
   if(currentSellerEditGallery.length+selectedNewPhotos.length>8)throw new Error("Gallery can contain no more than 8 photos.");
@@ -2430,10 +2430,10 @@ async function sellerUpdateProduct(id){
   if(!mergedGallery.length)throw new Error("Keep at least one product photo.");
   const changes={name,price,compare_at_price,sku:val("seSku")||null,description,brand:val("seBrand")||null,model:val("seModel")||null,condition:val("seCondition"),warranty:val("seWarranty")||null,origin_country:val("seOrigin")||null,specifications,return_policy:val("seReturn")||null,shipping_info:val("seShipping")||null};
   changes.gallery_images=mergedGallery;changes.image_url=mergedGallery[0];
-  const {error}=await db.from("products").update(changes).eq("id",id).eq("seller_id",user.id).eq("is_active",false).eq("stock_version",p.stock_version);
+  const {error}=await db.from("products").update(changes).eq("id",id).eq("seller_id",user.id).eq("is_active",false).eq("stock_version",currentProduct.stock_version);
   if(error)throw error;
   productSaved=true;
-  const {error:stockError}=await db.rpc("shopnova_seller_update_inventory",{p_product_id:id,p_stock_quantity:stock_quantity,p_expected_stock_version:p.stock_version});
+  const {error:stockError}=await db.rpc("shopnova_seller_update_inventory",{p_product_id:id,p_stock_quantity:stock_quantity,p_expected_stock_version:currentProduct.stock_version});
   if(stockError){alert("Product details were saved, but stock was not changed because inventory may have been updated elsewhere. Refreshing your dashboard.");await sellerDashboard();return}
   toast("Product details and stock saved safely for admin review");await sellerDashboard();
  }catch(e){if(!productSaved&&uploadedGallery.length)try{await deleteBazarikaProductImages(uploadedGallery)}catch(cleanupError){console.error("Unattached gallery cleanup failed",cleanupError)}alert("Product update failed: "+e.message)}
