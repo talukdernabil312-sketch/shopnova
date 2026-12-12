@@ -1295,16 +1295,15 @@ async function saveCustomerAddress(addressId=null){
  const recipient_name=document.getElementById("addrName")?.value.trim()||"",phone=document.getElementById("addrPhone")?.value.trim()||"",address_line=document.getElementById("addrLine")?.value.trim()||"",area=document.getElementById("addrArea")?.value.trim()||"",city=document.getElementById("addrCity")?.value.trim()||"",postal_code=document.getElementById("addrPostal")?.value.trim()||"",is_default=!!document.getElementById("addrDefault")?.checked;
  if(!recipient_name||!phone||!address_line||!area||!city){alert("Name, phone, address, area and city are required.");return}
  if(!/^(?:\+?8801|01)[3-9]\d{8}$/.test(phone.replace(/[\s-]/g,""))){alert("Enter a valid Bangladesh mobile number.");return}
- if(is_default){const {error}=await db.from("addresses").update({is_default:false,updated_at:new Date().toISOString()}).eq("user_id",user.id);if(error){alert("Could not update default address: "+error.message);return}}
- const payload={recipient_name,phone,address_line,area,city,postal_code:postal_code||null,country:"Bangladesh",is_default,updated_at:new Date().toISOString()};
- const result=addressId?await db.from("addresses").update(payload).eq("id",addressId).eq("user_id",user.id):await db.from("addresses").insert({user_id:user.id,...payload});
+ const payload={recipient_name,phone,address_line,area,city,postal_code:postal_code||null,country:"Bangladesh",is_default:false,updated_at:new Date().toISOString()};
+ const result=addressId?await db.from("addresses").update(payload).eq("id",addressId).eq("user_id",user.id):await db.from("addresses").insert({user_id:user.id,...payload}).select("id").single();
  if(result.error){alert("Address could not be saved: "+result.error.message);return}
+ const savedAddressId=addressId||result.data?.id;
+ if(is_default){const {error:defaultError}=await db.rpc("bazarika_set_default_address",{p_address_id:savedAddressId});if(defaultError){alert("Address was saved, but default status could not be changed: "+defaultError.message);return}}
  toast("Address saved");await openCustomerAccount();
 }
 async function setDefaultCustomerAddress(addressId){
- const {error:clearError}=await db.from("addresses").update({is_default:false,updated_at:new Date().toISOString()}).eq("user_id",user.id);
- if(clearError){alert(clearError.message);return}
- const {error}=await db.from("addresses").update({is_default:true,updated_at:new Date().toISOString()}).eq("id",addressId).eq("user_id",user.id);
+ const {error}=await db.rpc("bazarika_set_default_address",{p_address_id:addressId});
  if(error){alert("Default address could not be set: "+error.message);return}
  toast("Default address updated");await openCustomerAccount();
 }
