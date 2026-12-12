@@ -933,12 +933,63 @@ function openBazarikaEmailChange(){
  if(!user||!db){alert("Please sign in again.");return}
  modal('<h2>Change email address</h2><p class="muted">Your new email will not become the sign-in address until Supabase confirms the change. Depending on account security settings, confirmation may be required at both addresses.</p><div class="field"><label>Current email</label><input value="'+escapeHTML(user.email||"")+'" disabled></div><div class="field"><label>New email address</label><input id="bazarikaNewEmail" type="email" maxlength="254" autocomplete="email" placeholder="new-address@example.com"></div><button class="primary" onclick="submitBazarikaEmailChange()">Send verification</button><div id="bazarikaEmailChangeMsg" class="muted" role="status" aria-live="polite"></div>');
 }
+let bazarikaSensitiveStepUpBusy=false;
+async function ensureBazarikaStepUp(actionLabel){
+ if(!user||!db)return false;
+ try{
+  const [factorResult,assuranceResult]=await Promise.all([
+   db.auth.mfa.listFactors(),
+   db.auth.mfa.getAuthenticatorAssuranceLevel()
+  ]);
+  if(factorResult.error||assuranceResult.error)return false;
+  const factors=(factorResult.data?.totp||[]).filter(x=>x.status==="verified");
+  if(!factors.length)return true;
+  if(assuranceResult.data?.currentLevel==="aal2")return true;
+  if(bazarikaSensitiveStepUpBusy)return false;
+  bazarikaSensitiveStepUpBusy=true;
+  return await new Promise(resolve=>{
+   const options=factors.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.friendly_name||"Authenticator")+'</option>').join("");
+   modal('<h2>Extra verification required</h2><p class="muted">Verify your authenticator before '+escapeHTML(actionLabel)+'.</p><div class="field"><label>Authenticator</label><select id="bazarikaSensitiveFactor">'+options+'</select></div><div class="field"><label>6-digit code</label><input id="bazarikaSensitiveCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary" id="bazarikaSensitiveVerifyBtn" onclick="verifyBazarikaSensitiveStepUp()">Verify and continue</button><div id="bazarikaSensitiveMsg" class="muted" role="status" aria-live="polite"></div>');
+   window.bazarikaSensitiveStepUpResolve=resolve;
+   window.bazarikaSensitiveStepUpAttempts=0;
+  });
+ }catch(_){return false}
+}
+async function verifyBazarikaSensitiveStepUp(){
+ const resolve=window.bazarikaSensitiveStepUpResolve;
+ const factorId=document.getElementById("bazarikaSensitiveFactor")?.value;
+ const code=(document.getElementById("bazarikaSensitiveCode")?.value||"").replace(/\\D/g,"");
+ const msg=document.getElementById("bazarikaSensitiveMsg");
+ const btn=document.getElementById("bazarikaSensitiveVerifyBtn");
+ if(!resolve||!factorId)return;
+ if(code.length!==6){if(msg)msg.textContent="Enter the 6-digit authenticator code.";return}
+ if(window.bazarikaSensitiveStepUpAttempts>=5){if(msg)msg.textContent="Too many attempts. Sensitive change cancelled.";window.bazarikaSensitiveStepUpResolve=null;window.bazarikaSensitiveStepUpAttempts=0;bazarikaSensitiveStepUpBusy=false;closeModal();resolve(false);return}
+ if(btn)btn.disabled=true;
+ if(msg)msg.textContent="Verifying…";
+ try{
+  const challenge=await db.auth.mfa.challenge({factorId});
+  if(challenge.error)throw challenge.error;
+  const result=await db.auth.mfa.verify({factorId,challengeId:challenge.data.id,code});
+  if(result.error){
+   window.bazarikaSensitiveStepUpAttempts++;
+   if(msg)msg.textContent=window.bazarikaSensitiveStepUpAttempts>=5?"Too many attempts. Sensitive change cancelled.":"Code not accepted. Check it and try again.";
+   if(window.bazarikaSensitiveStepUpAttempts>=5){window.bazarikaSensitiveStepUpResolve=null;window.bazarikaSensitiveStepUpAttempts=0;bazarikaSensitiveStepUpBusy=false;closeModal();resolve(false)}
+   return;
+  }
+  const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  const ok=!assurance.error&&assurance.data?.currentLevel==="aal2";
+  window.bazarikaSensitiveStepUpResolve=null;window.bazarikaSensitiveStepUpAttempts=0;bazarikaSensitiveStepUpBusy=false;
+  closeModal();resolve(ok);
+ }catch(_){if(msg)msg.textContent="Verification unavailable. Please try again."; }
+ finally{if(btn&&window.bazarikaSensitiveStepUpResolve)btn.disabled=false}
+}
 async function submitBazarikaEmailChange(){
  const email=(document.getElementById("bazarikaNewEmail")?.value||"").trim().toLowerCase();
  const msg=document.getElementById("bazarikaEmailChangeMsg");
  const btn=document.querySelector("#modal .primary");
  if(!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Enter a valid email address.";return}
  if(email===String(user?.email||"").toLowerCase()){msg.textContent="This is already your current email address.";return}
+ if(!await ensureBazarikaStepUp("changing your sign-in email")){msg.textContent="Extra account verification is required. Verify your authenticator and try again.";return}
  if(btn)btn.disabled=true;msg.textContent="Requesting email change…";
  try{
   const {data,error}=await db.auth.updateUser({email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
@@ -1109,6 +1160,7 @@ async function saveBazarikaPasswordChange(){
  try{
   const check=await db.auth.signInWithPassword({email:user.email,password:current});
   if(check.error){msg.textContent="Current password could not be verified. Check it and try again.";return}
+  if(!await ensureBazarikaStepUp("changing your password")){msg.textContent="Additional authenticator verification is required before changing your password.";return}
   const result=await db.auth.updateUser({password:next});
   if(result.error){msg.textContent="Password change failed. Please try again.";return}
   msg.textContent="Password changed. For extra safety, log out other devices if you do not recognize a session.";
@@ -1188,6 +1240,7 @@ async function sendCustomerPhoneOtp(){
  if(!phone){if(status)status.textContent="Enter a valid Bangladesh mobile number.";return}
  if(!user||!db)return;
  if(button?.disabled)return;
+ if(!await ensureBazarikaStepUp("changing your verified phone number")){if(status)status.textContent="Extra account verification is required. Verify your authenticator and try again.";return}
  if(button)button.disabled=true;
  if(status)status.textContent="Sending verification code…";
  try{
