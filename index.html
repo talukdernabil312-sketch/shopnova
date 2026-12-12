@@ -1949,9 +1949,12 @@ async function submitProductReview(orderItemId){
  toast("Review submitted for approval");await customerOrders();
 }
 async function moderateProductReview(id,status){
- const {error}=await db.from("shopnova_product_reviews").update({status,updated_at:new Date().toISOString()}).eq("id",id);
- if(error){alert("Review moderation failed: "+error.message);return}
- toast("Review updated");await adminTab("reviews");
+ if(!["published","rejected"].includes(status)){alert("Invalid review status.");return}
+ if(!confirm(status==="published"?"Publish this customer review?":"Reject this customer review?"))return;
+ const {data,error}=await db.rpc("bazarika_staff_moderate_product_review",{p_review_id:id,p_status:status});
+ if(error){alert("Review moderation failed. Check staff permission and complete MFA verification: "+error.message);return}
+ if(!data?.success){alert("Review could not be moderated.");return}
+ toast("Review "+status);await adminTab("reviews");
 }
 function openProductReport(productId){
  if(!user){alert("Please sign in to report a product.");openAuth();return}
