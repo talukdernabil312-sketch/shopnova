@@ -1391,7 +1391,19 @@ function updateCheckoutTotal(discount=0){const total=cart.reduce((a,x)=>a+x.pric
 let checkoutSavedAddresses=[],checkoutAddressId="";
 async function checkout(){
  if(!cart.length)return;
- for(const line of cart){const p=products.find(x=>String(x.id)===String(line.id));if(!p||Number(p.stock??p.stock_quantity??0)<line.qty){alert("Some cart items are no longer available in the requested quantity. Please update your cart.");openCart();return}line.price=Number(p.price);line.name=p.name;}
+ if(!db){alert("Store connection is unavailable. Please try again.");return}
+ const cartIds=[...new Set(cart.map(line=>String(line.id)))];
+ const {data:latestProducts,error:latestProductsError}=await db.from("products").select("id,name,price,stock_quantity,is_active").in("id",cartIds);
+ if(latestProductsError){alert("Live product availability could not be checked. Please try again.");return}
+ const latestById=new Map((latestProducts||[]).map(p=>[String(p.id),p]));
+ for(const line of cart){
+  const p=latestById.get(String(line.id));
+  if(!p||!p.is_active||Number(p.stock_quantity)<Number(line.qty)){
+   alert("Some cart items are no longer available in the requested quantity. Please update your cart.");
+   openCart();return;
+  }
+  line.price=Number(p.price);line.name=p.name;
+ }
  saveCart();appliedBazarikaCoupon='';
  if(!user){closeModal();openAuth();return}
  let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
