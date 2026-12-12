@@ -750,7 +750,7 @@ async function auth(mode){
  if(button)button.disabled=true;
  try{
   const r=mode==="signup"
-   ?await db.auth.signUp({email,password,options:{data:{full_name:name}}})
+   ?await db.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:window.location.origin+window.location.pathname}})
    :await db.auth.signInWithPassword({email,password});
   if(r.error){
    const status=Number(r.error.status||0),code=String(r.error.code||"");
