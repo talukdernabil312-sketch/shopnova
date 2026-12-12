@@ -996,6 +996,7 @@ async function submitBazarikaEmailChange(){
   if(error){msg.textContent="Email change could not be requested. Please check the address and try again.";return}
   if(data?.user){user=data.user;refreshBazarikaEmailStatus()}
   msg.textContent="Verification requested. Check the new address and, if prompted, the current address too. Your sign-in email remains unchanged until verification completes.";
+  toast("Email change verification requested");
  }catch(_){msg.textContent="Email change could not be requested. Please try again later."}
  finally{if(btn)btn.disabled=false}
 }
@@ -1158,10 +1159,9 @@ async function saveBazarikaPasswordChange(){
  if(btn)btn.disabled=true;
  msg.textContent="Verifying your current password…";
  try{
-  const check=await db.auth.signInWithPassword({email:user.email,password:current});
-  if(check.error){msg.textContent="Current password could not be verified. Check it and try again.";return}
   if(!await ensureBazarikaStepUp("changing your password")){msg.textContent="Additional authenticator verification is required before changing your password.";return}
-  const result=await db.auth.updateUser({password:next});
+  msg.textContent="Verifying your current password and updating…";
+  const result=await db.auth.updateUser({password:next,currentPassword:current});
   if(result.error){msg.textContent="Password change failed. Please try again.";return}
   msg.textContent="Password changed. For extra safety, log out other devices if you do not recognize a session.";
   toast("Password updated");
