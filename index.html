@@ -528,7 +528,8 @@ function init(){
  loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
  document.head.appendChild(loader);
 }
-async function loadProducts(){if(!db){products=demoProducts}else{const {data,error}=await db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,categories(name)").eq("is_active",true).order("created_at",{ascending:false});if(error){console.error("Bazarika products:",error);products=[]}else products=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}))}if(user)await loadWishlistIds();renderCategories();renderProducts()}
+let productPage=0,productTotal=0,productQueryToken=0,productPageSize=12;
+async function loadProducts(){if(!db){products=demoProducts;productTotal=products.length}else{if(user)await loadWishlistIds()}renderCategories();await renderProducts()}
 function renderCategories(){const icons={"All":"✦","Electronics":"⌁","Mobiles":"▣","Fashion":"♧","Fashion & Apparel":"♧","Home & Living":"⌂","Beauty":"✿","Beauty & Personal Care":"✿","Sports":"⚽","Sports & Fitness":"⚽","Books":"▤","Books & Stationery":"▤","Toys":"♙","Toys & Baby Care":"♙","Gifts":"♢","Gifts & More":"♢","Food":"◉","Groceries":"◉"};let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>"<button class=\"cat "+(activeCategory===c?"active":"")+"\" onclick=\"activeCategory='"+escapeHTML(c)+"';renderCategories();renderProducts()\"><span class=\"cat-icon\" aria-hidden=\"true\">"+(icons[c]||"◇")+"</span><span>"+escapeHTML(c==="All"?"All categories":c)+"</span></button>").join("")}
 async function loadWishlistIds(){
  if(!db||!user){wishlistIds=new Set();return}
@@ -566,38 +567,45 @@ function toggleCompareProduct(id){id=String(id);if(compareProductIds.includes(id
 function renderComparePanel(){const panel=document.getElementById("comparePanel"),selection=document.getElementById("compareSelection"),summary=document.getElementById("compareSummary");if(!panel||!selection)return;const list=compareProductIds.map(id=>products.find(p=>String(p.id)===String(id))).filter(Boolean);compareProductIds=list.map(p=>String(p.id));saveCompareProducts();panel.classList.toggle("hidden",!list.length);if(summary)summary.textContent=list.length+" of 3 products selected";selection.innerHTML=list.map(p=>'<span class="tag" style="display:inline-flex;align-items:center;gap:8px;margin:4px 8px 4px 0">'+escapeHTML(p.name)+' <button class="navbtn" style="padding:2px 7px" data-product="'+escapeHTML(p.id)+'" onclick="toggleCompareProduct(this.dataset.product)" aria-label="Remove from comparison">×</button></span>').join("")}
 function openProductComparison(){const list=compareProductIds.map(id=>products.find(p=>String(p.id)===String(id))).filter(Boolean);if(list.length<2){toast("Select at least two products to compare");return}const rows=[["Price",p=>money(p.price)],["Category",p=>escapeHTML(p.category||"General")],["Availability",p=>Number(p.stock??p.stock_quantity??0)>0?"In stock":"Out of stock"],["Stock",p=>String(Number(p.stock??p.stock_quantity??0))],["SKU",p=>escapeHTML(p.sku||"—")],["Description",p=>escapeHTML(p.description||"—")]];modal('<h2>Compare products</h2><p class="muted">Compare price, availability and key details side by side.</p><div class="tablewrap"><table><thead><tr><th>Feature</th>'+list.map(p=>'<th>'+escapeHTML(p.name)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr><th>'+row[0]+'</th>'+list.map(p=>'<td>'+row[1](p)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>')}
 function renderRecommendations(product){const related=products.filter(p=>String(p.id)!==String(product.id)&&p.category===product.category&&Number(p.stock??p.stock_quantity??0)>0).slice(0,4);if(!related.length)return "";return '<div style="margin-top:22px"><h3>You may also like</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px">'+related.map(p=>'<article class="card"><div class="photo" style="height:100px">'+(p.image_url?'<img src="'+escapeHTML(p.image_url)+'" alt="'+escapeHTML(p.name)+'" loading="lazy" style="width:100%;height:100%;object-fit:cover">':escapeHTML(p.emoji||"📦"))+'</div><div class="pbody"><b style="font-size:12px">'+escapeHTML(p.name)+'</b><div class="price" style="font-size:14px">'+money(p.price)+'</div><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductDetails(this.dataset.product)">View</button></div></article>').join("")+'</div></div>'}
-function renderProducts(){
- const q=(document.getElementById("searchInput")?.value||"").trim().toLowerCase();
+
+function getProductFilters(){
+ const q=(document.getElementById("searchInput")?.value||"").trim();
  const minRaw=document.getElementById("minPrice")?.value||"",maxRaw=document.getElementById("maxPrice")?.value||"";
- const min=minRaw===""?null:Number(minRaw),max=maxRaw===""?null:Number(maxRaw);
- const stockFilter=document.getElementById("stockFilter")?.value||"all",featureFilter=document.getElementById("featureFilter")?.value||"all";
- let list=products.filter(p=>{
-  const price=Number(p.price)||0,stock=Number(p.stock??0);
-  const text=`${p.name||""} ${p.brand||""} ${p.model||""} ${p.category||""} ${p.description||""} ${p.sku||""}`.toLowerCase();
-  return (activeCategory==="All"||p.category===activeCategory)&&text.includes(q)&&
-   (min===null||(!Number.isNaN(min)&&price>=min))&&(max===null||(!Number.isNaN(max)&&price<=max))&&
-   (stockFilter==="all"||(stockFilter==="in"&&stock>0)||(stockFilter==="out"&&stock<=0))&&
-   (featureFilter==="all"||p.is_featured===true);
- });
- const sort=document.getElementById("sortProducts")?.value||"newest";
- if(sort==="price-low")list.sort((a,b)=>Number(a.price)-Number(b.price));
- else if(sort==="price-high")list.sort((a,b)=>Number(b.price)-Number(a.price));
- else if(sort==="name")list.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
- const filterSignature=JSON.stringify([q,minRaw,maxRaw,stockFilter,featureFilter,activeCategory,sort]);
- if(filterSignature!==productFilterSignature){productFilterSignature=filterSignature;productVisibleLimit=12;}
- const visibleList=list.slice(0,productVisibleLimit);
- document.getElementById("productCount").textContent=list.length+" matching products";
- const activeFilters=[q?'Search: "'+q+'"':"",activeCategory!=="All"?'Category: '+activeCategory:"",min!==null&&!Number.isNaN(min)?'Min ৳'+min:"",max!==null&&!Number.isNaN(max)?'Max ৳'+max:"",stockFilter==="in"?"In stock":stockFilter==="out"?"Out of stock":"",featureFilter==="featured"?"Featured":""].filter(Boolean);
- document.getElementById("resultSummary").textContent=(activeFilters.length?activeFilters.join(" · ")+" — ":"")+"Showing "+Math.min(visibleList.length,list.length)+" of "+list.length+" matching products ("+products.length+" total)"
+ return {q,minRaw,maxRaw,min:minRaw===""?null:Number(minRaw),max:maxRaw===""?null:Number(maxRaw),stockFilter:document.getElementById("stockFilter")?.value||"all",featureFilter:document.getElementById("featureFilter")?.value||"all",sort:document.getElementById("sortProducts")?.value||"newest"};
+}
+function paintProducts(){
+ const f=getProductFilters(),list=products;
+ document.getElementById("productCount").textContent=productTotal+" matching products";
+ document.getElementById("resultSummary").textContent="Showing "+list.length+" of "+productTotal+" matching products";
  const noMatch='<div class="empty" style="grid-column:1/-1"><h3>No matching products</h3><p>Try changing your search or filters.</p><button class="filterreset" onclick="clearShopFilters()">Clear all filters</button></div>';
  const noProducts='<div class="empty" style="grid-column:1/-1"><div style="font-size:42px">🛍️</div><h3>New products are coming soon</h3><p>A.R.T is getting ready for its first sellers. Please check back soon.</p><button class="primary" onclick="openSeller()">Become a seller</button></div>';
- document.getElementById("productGrid").innerHTML=visibleList.map(p=>`<article class="card"><div class="photo">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover">`:escapeHTML(p.emoji||"📦")}</div><div class="pbody"><div class="tag">${escapeHTML(p.category||"General")}${p.is_featured?' · Featured':''}</div><p class="pname">${escapeHTML(p.name)}</p><div class="price">${money(p.price)}${Number(p.compare_at_price)>Number(p.price)?'<span class="old">'+money(p.compare_at_price)+'</span>':''}</div><div class="muted" style="font-size:12px">${Number(p.stock??0)>0?"In stock":"Out of stock"}</div><button class="navbtn" onclick="openProductDetails('${escapeHTML(p.id)}')">View details</button><button class="navbtn" data-product="${escapeHTML(p.id)}" onclick="toggleCompareProduct(this.dataset.product)">${compareProductIds.includes(String(p.id))?"✓ Comparing":"⇄ Compare"}</button><button class="navbtn" onclick="toggleWishlist('${escapeHTML(p.id)}')">${wishlistIds.has(String(p.id))?"♥ Saved":"♡ Save"}</button><button class="navbtn" onclick="openProductReviews('${escapeHTML(p.id)}')">Reviews</button><button class="navbtn" onclick="openProductReport('${escapeHTML(p.id)}')">Report</button><button class="add" ${Number(p.stock??0)<=0?"disabled":""} onclick="addCart('${escapeHTML(p.id)}')">Add to cart</button></div></article>`).join("")||(products.length?noMatch:noProducts);
+ document.getElementById("productGrid").innerHTML=list.map(p=>'<article class="card"><div class="photo">'+(p.image_url?'<img src="'+escapeHTML(p.image_url)+'" alt="'+escapeHTML(p.name)+'" loading="lazy" style="width:100%;height:100%;object-fit:cover">':escapeHTML(p.emoji||"📦"))+'</div><div class="pbody"><div class="tag">'+escapeHTML(p.category||"General")+(p.is_featured?' · Featured':'')+'</div><p class="pname">'+escapeHTML(p.name)+'</p><div class="price">'+money(p.price)+'</div><div class="muted" style="font-size:12px">'+(Number(p.stock??0)>0?"In stock":"Out of stock")+'</div><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductDetails(this.dataset.product)">View details</button><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="toggleCompareProduct(this.dataset.product)">⇄ Compare</button><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="toggleWishlist(this.dataset.product)">♡ Save</button><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductReviews(this.dataset.product)">Reviews</button><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductReport(this.dataset.product)">Report</button><button class="add" '+(Number(p.stock??0)<=0?"disabled":"")+' data-product="'+escapeHTML(p.id)+'" onclick="addCart(this.dataset.product)">Add to cart</button></div></article>').join("")||(productTotal?noMatch:noProducts);
  const pagination=document.getElementById("productPagination");
- if(pagination)pagination.innerHTML=list.length>visibleList.length?'<button type="button" class="navbtn" onclick="loadMoreProducts()">Load more products · '+(list.length-visibleList.length)+' remaining</button>':(list.length?'<span class="muted">All matching products shown</span>':"");
+ if(pagination)pagination.innerHTML=products.length<productTotal?'<button type="button" class="navbtn" onclick="loadMoreProducts()">Load more products · '+(productTotal-products.length)+' remaining</button>':(productTotal?'<span class="muted">All matching products shown</span>':"");
  renderRecentlyViewed();renderComparePanel();
 }
-
-function loadMoreProducts(){productVisibleLimit+=12;renderProducts()}
+async function fetchProductPage(append=false){
+ if(!db){paintProducts();return}
+ const token=++productQueryToken,f=getProductFilters(),page=append?productPage+1:0;
+ let query=db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,categories(name)",{count:"exact"}).eq("is_active",true);
+ if(activeCategory!=="All")query=query.eq("categories.name",activeCategory);
+ if(f.q){const term=f.q.replace(/[%,()_*|]/g," ").trim().slice(0,80);if(term)query=query.or(["name","brand","model","description","sku"].map(col=>col+".ilike.%"+term+"%").join(","))}
+ if(f.minRaw!==""&&Number.isFinite(f.min)&&f.min>=0)query=query.gte("price",f.min);
+ if(f.maxRaw!==""&&Number.isFinite(f.max)&&f.max>=0)query=query.lte("price",f.max);
+ if(f.stockFilter==="in")query=query.gt("stock_quantity",0);
+ if(f.stockFilter==="out")query=query.lte("stock_quantity",0);
+ if(f.featureFilter==="featured")query=query.eq("is_featured",true);
+ const sortMap={"newest":["created_at",false],"price-low":["price",true],"price-high":["price",false],"name":["name",true]};
+ const sort=sortMap[f.sort]||sortMap.newest;
+ query=query.order(sort[0],{ascending:sort[1]}).order("id",{ascending:true}).range(page*productPageSize,(page+1)*productPageSize-1);
+ const {data,error,count}=await query;
+ if(token!==productQueryToken)return;
+ if(error){console.error("A.R.T product search:",error);if(!append){products=[];productTotal=0}document.getElementById("productGrid").innerHTML='<div class="empty" style="grid-column:1/-1">Products could not be loaded. Please try again.</div>';return}
+ const rows=(data||[]).map(p=>({...p,category:p.categories?.name||"General",stock:p.stock_quantity,emoji:"📦"}));
+ products=append?products.concat(rows):rows;productPage=page;productTotal=count||0;paintProducts();
+}
+async function renderProducts(){productPage=0;await fetchProductPage(false)}
+async function loadMoreProducts(){if(products.length<productTotal)await fetchProductPage(true)}
 
 function addCart(id){
  let p=products.find(x=>String(x.id)===String(id));if(!p)return;
