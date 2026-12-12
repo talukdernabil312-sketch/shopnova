@@ -2113,10 +2113,13 @@ async function loadSellerKycAdmin(){
 }
 async function loadCustomerIdentityStatus(){
  const host=document.getElementById("customerIdentityStatus");if(!host||!user||!db)return;
- const {data,error}=await db.from("shopnova_customer_identity_submissions").select("document_type,document_last4,status,admin_note,submitted_at,reviewed_at").eq("user_id",user.id).order("submitted_at",{ascending:false}).limit(1).maybeSingle();
- if(error){host.textContent="Identity status unavailable: "+error.message;return}
- if(!data){host.textContent="No identity document submitted yet.";return}
- host.innerHTML="<b>Status: "+escapeHTML(data.status)+"</b><p>"+escapeHTML(data.document_type)+" · ending "+escapeHTML(data.document_last4)+" · submitted "+new Date(data.submitted_at).toLocaleString()+"</p>"+(data.admin_note?"<p>Admin note: "+escapeHTML(data.admin_note)+"</p>":"")+(data.reviewed_at?"<p>Reviewed: "+new Date(data.reviewed_at).toLocaleString()+"</p>":"");
+ const {data,error}=await db.rpc("my_customer_identity_history");
+ if(error){host.textContent="Identity history unavailable: "+error.message;return}
+ const rows=Array.isArray(data)?data:[];
+ if(!rows.length){host.innerHTML="<b>No identity document submitted yet.</b><p class='muted'>Submit your document below to begin verification.</p>";return}
+ const latest=rows[0];
+ host.innerHTML="<b>Latest status: "+escapeHTML(latest.status)+"</b><p>"+escapeHTML(latest.document_type)+" · ending "+escapeHTML(latest.document_last4)+" · submitted "+new Date(latest.submitted_at).toLocaleString()+"</p>"+(latest.admin_note?"<p>Latest admin note: "+escapeHTML(latest.admin_note)+"</p>":"")+(latest.status==="rejected"?"<p class='notice danger'>Your application was rejected. Correct the details and submit a new application below. Previous records remain in history.</p>":latest.status==="verified"?"<p class='notice'>Your identity has been verified. Do not submit another application unless A.R.T requests it.</p>":"");
+ host.innerHTML+="<h4 style='margin-top:14px'>Identity verification history</h4>"+rows.map((r,i)=>"<div class='panel'><b>Application "+(rows.length-i)+" · "+escapeHTML(r.status)+"</b><p>"+escapeHTML(r.document_type)+" · ending "+escapeHTML(r.document_last4)+" · "+new Date(r.submitted_at).toLocaleString()+"</p>"+(r.admin_note?"<p>Review note: "+escapeHTML(r.admin_note)+"</p>":"")+"<div class='muted'>"+(r.events||[]).map(e=>escapeHTML(e.event_type.replace(/_/g," "))+" · "+new Date(e.created_at).toLocaleString()+(e.admin_note?" — "+escapeHTML(e.admin_note):"")).join("<br>")+"</div></div>").join("");
 }
 async function submitCustomerIdentity(){
  const msg=document.getElementById("customerIdentityMessage"),btn=document.getElementById("customerIdentitySubmitBtn");
