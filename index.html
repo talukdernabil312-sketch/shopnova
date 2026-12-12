@@ -1825,7 +1825,7 @@ function adminProductModerate(button){const id=button.dataset.productId,action=b
  }else{
   const {data,error}=await db.from('products').select('id,name,price,stock_quantity,is_active,categories(name)').order('created_at',{ascending:false});
   if(error){body.textContent=error.message;return}
-  body.innerHTML='<p class="muted">New seller listings start hidden until you approve them. Review product details before publishing.</p><div class="tablewrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Action</th></tr></thead><tbody>'+(data||[]).map(p=>'<tr><td>'+escapeHTML(p.name)+'</td><td>'+escapeHTML(p.categories?.name||'General')+'</td><td>'+money(p.price)+'</td><td>'+'<input id="adminStock-'+p.id+'" type="number" min="0" step="1" value="'+p.stock_quantity+'" style="width:76px"><button onclick="adminUpdateProductStock(&quot;'+p.id+'&quot;)">Save</button></td><td>'+(p.is_active?'Published':'Pending review')+'</td><td><button onclick="setBazarikaProductActive(&quot;'+p.id+'&quot;,'+(!p.is_active)+')">'+(p.is_active?'Unpublish':'Approve & publish')+'</button></td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<div class="empty">No seller products have been submitted yet.</div>');
+  body.innerHTML='<p class="muted">New seller listings start hidden until you approve them. Review product details before publishing.</p><div class="tablewrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Action</th></tr></thead><tbody>'+(data||[]).map(p=>'<tr><td>'+escapeHTML(p.name)+'</td><td>'+escapeHTML(p.categories?.name||'General')+'</td><td>'+money(p.price)+'</td><td><span>'+Number(p.stock_quantity||0)+'</span><br><small class="muted">Seller-managed stock</small></td><td>'+(p.is_active?'Published':'Pending review')+'</td><td><button onclick="setBazarikaProductActive(&quot;'+p.id+'&quot;,'+(!p.is_active)+')">'+(p.is_active?'Unpublish':'Approve & publish')+'</button></td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<div class="empty">No seller products have been submitted yet.</div>');
  }
 }
 async function saveBazarikaShipment(orderId){
@@ -2364,13 +2364,6 @@ async function sellerAddProductForm(){
  <div class="field"><label>Shipping information</label><textarea id="spShipping" maxlength="500" rows="2" placeholder="Processing time, delivery coverage, shipping notes"></textarea></div>
  <div class="notice">Do not list counterfeit, unsafe, prohibited or misleading products. Product claims and warranty details may be reviewed before publication.</div>
  <button class="primary" onclick="sellerSaveProduct()">Submit for review</button>`);
-}
-async function adminUpdateProductStock(id){
- const input=document.getElementById("adminStock-"+id),stock_quantity=Number(input?.value);
- if(!Number.isInteger(stock_quantity)||stock_quantity<0){alert("Stock must be a whole number zero or greater.");return}
- const {error}=await db.from("products").update({stock_quantity}).eq("id",id);
- if(error){alert("Stock update failed: "+error.message);return}
- toast("Product stock updated");await adminTab("products");
 }
 async function setBazarikaProductActive(id,is_active){
  const {error}=await db.from("products").update({is_active}).eq("id",id);
