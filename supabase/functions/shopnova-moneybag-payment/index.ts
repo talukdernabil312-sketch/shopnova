@@ -45,7 +45,8 @@ async function verifyAndRecord(reference: string, transactionId: string) {
     .select("id,status,payment_status").eq("id", payment.order_id).maybeSingle();
   if (linkedOrderError || !linkedOrder) return { ok: false, error: "Linked order not found" };
   if (linkedOrder.status !== "pending" || !["unpaid", "pending", "paid"].includes(linkedOrder.payment_status)) {
-    return { ok: false, error: "Order is not eligible for payment settlement" };
+    if (payment.status !== "successful") await admin.from("payments").update({ updated_at: now, metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, transaction_id: transactionId, verified_at: now, settlement_error: "Gateway verified payment but order is no longer eligible" } }).eq("id", payment.id);
+    return { ok: false, error: "Payment verified but order is no longer eligible; manual settlement review required" };
   }
   const { data: settlement, error: settlementError } = await admin.rpc("bazarika_settle_verified_payment", {
     p_payment_id: payment.id,
@@ -86,7 +87,8 @@ Deno.serve(async (req: Request) => {
     const timestamp = req.headers.get("x-webhook-timestamp") || "";
     const eventId = req.headers.get("x-webhook-event-id") || "";
     if (!eventId || !await validWebhook(raw, signature, timestamp)) return reply({ error: "Invalid webhook signature" }, 401);
-    const payload = JSON.parse(raw);
+    let payload: any;
+    try { payload = JSON.parse(raw); } catch { return reply({ error: "Invalid webhook JSON" }, 400); }
     const eventType = req.headers.get("x-webhook-event-type") || payload.event_type || "";
     if (eventType === "payment.success") {
       const d = payload.data || {};
