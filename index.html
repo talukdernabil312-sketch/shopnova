@@ -2242,12 +2242,12 @@ async function sellerDashboard(){
  if(seller.status!=="approved"){modal("<h2>Seller application</h2><div class='notice'>Your store <b>"+escapeHTML(seller.store_name)+"</b> is currently <b>"+escapeHTML(seller.status)+"</b>. Product publishing unlocks after admin approval.</div>");return}
  const {data:items,error:itemsError}=await db.from("products").select("id,name,category_id,description,price,stock_quantity,is_active").eq("seller_id",user.id).order("created_at",{ascending:false});
  if(itemsError){alert(itemsError.message);return}
- const [{data:sales,error:salesError},{data:payouts,error:payoutError},{data:sellerOrders,error:sellerOrdersError}]=await Promise.all([
-  db.from("order_items").select("seller_net_amount,platform_commission,quantity,orders!inner(status,created_at)").eq("seller_id",user.id),
-  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,admin_note,payout_reference,created_at").eq("seller_id",user.id).order("created_at",{ascending:false}),
-  db.from("order_items").select("id,order_id,product_name,quantity,line_total,platform_commission,seller_net_amount,orders!inner(order_number,status,created_at),shopnova_seller_fulfillments(status,courier_name,tracking_number,tracking_url,handed_over_at,delivery_proof_path,delivery_proof_submitted_at,proof_review_status,admin_review_note)").eq("seller_id",user.id).order("created_at",{ascending:false})
+ const [{data:sellerOrders,error:sellerOrdersError},{data:payouts,error:payoutError}]=await Promise.all([
+  db.rpc("bazarika_my_seller_order_workspace"),
+  db.from("shopnova_payout_requests").select("id,amount,payout_method,payout_account,status,admin_note,payout_reference,created_at").eq("seller_id",user.id).order("created_at",{ascending:false})
  ]);
- if(salesError||payoutError||sellerOrdersError){alert((salesError||payoutError||sellerOrdersError).message);return}
+ if(sellerOrdersError||payoutError){alert((sellerOrdersError||payoutError).message);return}
+ const sales=sellerOrders||[];
  const {data:financialSummary,error:financialSummaryError}=await db.rpc("bazarika_my_financial_summary");
  if(financialSummaryError){alert("Financial ledger summary could not be loaded. Please refresh and try again.");return}
  const sellerOrderItemIds=(sellerOrders||[]).map(x=>x.id);
