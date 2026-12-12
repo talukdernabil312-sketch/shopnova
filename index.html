@@ -1340,7 +1340,7 @@ async function placeOrder(){
   cart=[];saveCart();appliedBazarikaCoupon='';
   const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
   modal('<div class="notice success"><h2>Order placed successfully!</h2><p>Thank you for shopping with A.R.T.</p><p>Order number: <b>'+escapeHTML(orderNo)+'</b></p><p>Payment: Cash on Delivery</p><hr><p>Subtotal: '+money(order.subtotal||0)+'</p><p>Discount: −'+money(order.discount_amount||0)+'</p><p>Delivery fee: '+money(order.delivery_fee||0)+'</p><h3>Total to pay: '+money(order.total_amount||0)+'</h3><p class="muted">Your order is pending confirmation. You can follow order status and courier tracking from My Orders.</p></div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="primary" onclick="customerOrders()">View my orders</button><button class="navbtn" onclick="closeModal()">Continue shopping</button></div>');
- }catch(e){alert(e.message);if(button){button.disabled=false;button.textContent="Place order"}}
+ }catch(e){const message=String(e?.message||"");if(/verify your email address/i.test(message)){modal('<div class="notice danger"><h2>Email verification required</h2><p>Please verify your email address from your inbox, then sign in again before placing an order.</p><p class="muted">Your cart has been kept safe. No order was created.</p></div><button class="primary" onclick="closeModal()">Close</button>');}else alert(message||"Order could not be placed.");if(button){button.disabled=false;button.textContent="Place order"}}
 }
 async function reviewBazarikaDeletion(id,status){
  const note=document.getElementById('deletionNote-'+id)?.value.trim()||'';
