@@ -1516,6 +1516,7 @@ async function openStaffPortal(){
  }else{
   document.getElementById("staffPortalTitle").textContent="Private Staff Workspace";
   host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only tasks allowed by your role are available. Owner settings and staff management are private to the owner.</p>';
+  await renderStaffCriticalRequests(host);
   if(data.role==="operations_manager"||data.role==="marketplace_admin")await renderOperationsStaffWorkspace(host);
   if(data.role==="customer_support"||data.role==="support_staff"||data.role==="marketplace_admin")await renderSupportStaffWorkspace(host);
   if(data.role==="finance_manager")await renderFinanceStaffWorkspace(host);
@@ -1591,6 +1592,52 @@ async function updateStaffOrderStatus(orderId){
  toast("Order status updated");
  await renderOperationsStaffWorkspace(document.getElementById("staffPortalContent"));
 }
+async function renderStaffCriticalRequests(host){
+ const old=document.getElementById("staffCriticalRequestPanel");if(old)old.remove();
+ const section=document.createElement("section");section.id="staffCriticalRequestPanel";section.className="staff-workspace";
+ section.innerHTML='<h3>Owner approval requests</h3><p class="muted">Use this secure escalation channel for refunds, payouts, KYC decisions, account restrictions, platform settings or account deletion. Submitting a request does not grant permission to perform the action.</p>'+
+ '<label>Request type<select id="staffCriticalAction"><option value="refund_review">Refund review</option><option value="payout_release">Payout release review</option><option value="seller_kyc_review">Seller KYC review</option><option value="customer_identity_review">Customer identity review</option><option value="account_restriction">Account restriction</option><option value="platform_setting_change">Platform setting change</option><option value="account_deletion_review">Account deletion review</option></select></label>'+
+ '<label>Target account ID (optional)<input id="staffCriticalTargetUser" maxlength="36" placeholder="User UUID"></label><label>Related record ID (optional)<input id="staffCriticalTargetRecord" maxlength="36" placeholder="Order / request UUID"></label>'+
+ '<label>Reason<textarea id="staffCriticalReason" maxlength="1000" rows="3" placeholder="Explain why Owner review is needed (10–1000 characters)"></textarea></label><button class="primary" type="button" onclick="submitStaffCriticalRequest()">Send to Owner</button>'+
+ '<h4 style="margin-top:18px">My requests</h4><div id="staffCriticalRequestList" class="muted">Loading…</div>';
+ host.appendChild(section);
+ const {data,error}=await db.rpc("bazarika_my_critical_requests");
+ const list=document.getElementById("staffCriticalRequestList");if(!list)return;
+ if(error){list.innerHTML='<div class="notice danger">Your request history is unavailable.</div>';return}
+ const labels={refund_review:"Refund review",payout_release:"Payout release",seller_kyc_review:"Seller KYC",customer_identity_review:"Customer identity",account_restriction:"Account restriction",platform_setting_change:"Platform setting",account_deletion_review:"Account deletion"};
+ list.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="panel" style="margin:8px 0;padding:12px"><b>'+escapeHTML(labels[x.action_key]||x.action_key)+'</b> · '+escapeHTML(x.status)+'<div class="muted">'+escapeHTML(x.reason)+' · '+escapeHTML(new Date(x.created_at).toLocaleString())+'</div>'+(x.reviewer_note?'<div class="muted">Owner note: '+escapeHTML(x.reviewer_note)+'</div>':'')+'</article>').join(""):'<p class="muted">No approval requests submitted.</p>';
+}
+async function submitStaffCriticalRequest(){
+ const action=document.getElementById("staffCriticalAction")?.value;
+ const targetUser=document.getElementById("staffCriticalTargetUser")?.value.trim()||null;
+ const targetRecord=document.getElementById("staffCriticalTargetRecord")?.value.trim()||null;
+ const reason=document.getElementById("staffCriticalReason")?.value.trim();
+ if(targetUser&&!/^[0-9a-f-]{36}$/i.test(targetUser)){alert("Target account ID must be a valid UUID.");return}
+ if(targetRecord&&!/^[0-9a-f-]{36}$/i.test(targetRecord)){alert("Related record ID must be a valid UUID.");return}
+ if(!reason||reason.length<10){alert("Please provide a reason of at least 10 characters.");return}
+ const {data,error}=await db.rpc("bazarika_staff_submit_critical_request",{p_action_key:action,p_target_user_id:targetUser,p_target_record_id:targetRecord,p_reason:reason});
+ if(error){alert("Request could not be sent: "+error.message);return}
+ toast("Sent securely to Owner for review");await renderStaffCriticalRequests(document.getElementById("staffPortalContent"));
+}
+async function renderOwnerCriticalRequests(host){
+ const old=document.getElementById("ownerCriticalRequestPanel");if(old)old.remove();
+ const section=document.createElement("section");section.id="ownerCriticalRequestPanel";section.className="staff-workspace";
+ section.innerHTML='<h3>Critical action approval queue</h3><p class="muted">Only Owner can accept or decline requests. Acceptance records approval for Owner follow-up; it does not automatically execute a refund, payout, identity decision, restriction or deletion. Use the corresponding Owner-only workflow to perform the action separately.</p><div id="ownerCriticalRequestList" class="notice">Loading approval requests…</div>';
+ host.appendChild(section);
+ const {data,error}=await db.rpc("bazarika_owner_critical_requests");
+ const list=document.getElementById("ownerCriticalRequestList");if(!list)return;
+ if(error){list.innerHTML='<div class="notice danger">Approval queue unavailable. Owner access and MFA verification may be required.</div>';return}
+ const labels={refund_review:"Refund review",payout_release:"Payout release",seller_kyc_review:"Seller KYC",customer_identity_review:"Customer identity",account_restriction:"Account restriction",platform_setting_change:"Platform setting",account_deletion_review:"Account deletion"};
+ list.innerHTML=(data||[]).length?(data||[]).map(x=>'<article class="panel" style="margin:10px 0;padding:14px"><b>'+escapeHTML(labels[x.action_key]||x.action_key)+'</b> · <strong>'+escapeHTML(x.status)+'</strong><div class="muted">Requested by '+escapeHTML(x.requester_email)+' · '+escapeHTML(new Date(x.created_at).toLocaleString())+'</div><div class="muted">Target: '+escapeHTML(x.target_email||x.target_user_id||"Not specified")+' · Record: '+escapeHTML(x.target_record_id||"Not specified")+'</div><p>'+escapeHTML(x.reason)+'</p>'+(x.reviewer_note?'<p class="muted">Owner note: '+escapeHTML(x.reviewer_note)+'</p>':'')+(x.status==="pending"?'<button class="primary" type="button" onclick="reviewBazarikaCriticalRequest(\''+x.id+'\',\'accepted\')">Accept for Owner follow-up</button> <button class="navbtn" type="button" onclick="reviewBazarikaCriticalRequest(\''+x.id+'\',\'declined\')">Decline</button>':'')+'</article>').join(""):'<p class="muted">No critical action requests yet.</p>';
+}
+async function reviewBazarikaCriticalRequest(id,decision){
+ if(!confirm(decision==="accepted"?"Accept this request for separate Owner action?":"Decline this request?"))return;
+ const note=prompt("Optional review note (maximum 1000 characters):")||null;
+ const {data,error}=await db.rpc("bazarika_owner_review_critical_request",{p_request_id:id,p_decision:decision,p_note:note});
+ if(error||!data?.success){alert("Request review failed: "+(error?.message||"Please refresh and try again."));return}
+ toast(decision==="accepted"?"Request accepted for Owner follow-up":"Request declined");
+ await renderOwnerCriticalRequests(document.getElementById("staffPortalContent"));
+}
 async function renderOwnerStaffControl(host){
  const roles=[
   ["marketplace_admin","Marketplace Admin"],["moderator","Moderator"],["support_staff","Support Staff"],
@@ -1608,6 +1655,7 @@ async function renderOwnerStaffControl(host){
  '<h3 style="margin-top:24px">Team access list</h3>'+
  (data?.length?'<div class="table-wrap"><table><thead><tr><th>Member</th><th>Position</th><th>Status</th><th>Action</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+escapeHTML(x.full_name||x.email||x.user_id)+'</td><td>'+escapeHTML(x.role_key)+'</td><td>'+(x.is_active?'Active':'Revoked')+'</td><td>'+(x.is_active?'<button class="navbtn" onclick="revokeBazarikaStaff(\''+x.user_id+'\')">Remove access</button>':'—')+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No staff members have been assigned yet.</p>')+
  '<p class="muted">Owner identity and full administrative authority remain separate from every staff position.</p>';
+ await renderOwnerCriticalRequests(host);
 }
 async function searchBazarikaStaffAccount(){
  const email=document.getElementById("bazarikaStaffEmail")?.value.trim();
