@@ -1459,11 +1459,11 @@ async function openStaffPortal(){
  }else{
   document.getElementById("staffPortalTitle").textContent="Private Staff Workspace";
   host.innerHTML='<div class="notice"><strong>Your assigned position:</strong> '+escapeHTML(String(data.role||"Staff"))+'</div><h3>Your permissions</h3><ul>'+((data.permissions||[]).map(p=>'<li>'+escapeHTML(p)+'</li>').join("")||"<li>No permissions assigned</li>")+'</ul><p class="muted">Only tasks allowed by your role are available. Owner settings and staff management are private to the owner.</p>';
-  if(data.role==="operations_manager")await renderOperationsStaffWorkspace(host);
-  if(data.role==="customer_support")await renderSupportStaffWorkspace(host);
+  if(data.role==="operations_manager"||data.role==="marketplace_admin")await renderOperationsStaffWorkspace(host);
+  if(data.role==="customer_support"||data.role==="support_staff"||data.role==="marketplace_admin")await renderSupportStaffWorkspace(host);
   if(data.role==="finance_manager")await renderFinanceStaffWorkspace(host);
-  if(data.role==="product_moderator")await renderProductModeratorWorkspace(host);
-  if(data.role==="seller_manager")await renderSellerManagerWorkspace(host);
+  if(data.role==="product_moderator"||data.role==="moderator"||data.role==="marketplace_admin")await renderProductModeratorWorkspace(host);
+  if(data.role==="seller_manager"||data.role==="marketplace_admin")await renderSellerManagerWorkspace(host);
  }
 }
 async function renderProductModeratorWorkspace(host){
@@ -1536,9 +1536,9 @@ async function updateStaffOrderStatus(orderId){
 }
 async function renderOwnerStaffControl(host){
  const roles=[
+  ["marketplace_admin","Marketplace Admin"],["moderator","Moderator"],["support_staff","Support Staff"],
   ["operations_manager","Operations Manager"],["finance_manager","Finance Manager"],
-["customer_support","Customer Support"],
-  ["product_moderator","Product Moderator"],["seller_manager","Seller Manager"]
+  ["customer_support","Customer Support"],["product_moderator","Product Moderator"],["seller_manager","Seller Manager"]
  ];
  const {data,error}=await db.rpc("bazarika_owner_list_staff");
  if(error){host.innerHTML='<div class="notice danger">Staff list could not be loaded.</div>';return}
