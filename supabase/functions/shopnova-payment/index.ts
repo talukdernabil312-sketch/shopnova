@@ -40,8 +40,10 @@ Deno.serve(async (req: Request) => {
   if (url.searchParams.get("action") === "ipn" || contentType.includes("application/x-www-form-urlencoded")) {
     if (!STORE_ID || !STORE_PASSWORD) return reply({ error: "Payment gateway is not configured" }, 503);
     const form = await req.formData();
+    const incomingStoreId = String(form.get("store_id") || "");
     const tranId = String(form.get("tran_id") || "");
     const valId = String(form.get("val_id") || "");
+    if (!incomingStoreId || incomingStoreId !== STORE_ID) return reply({ error: "Invalid merchant store ID" }, 401);
     if (!tranId || !valId) return reply({ error: "Missing transaction validation fields" }, 400);
     const { data: payment, error: lookupError } = await admin.from("payments").select("id,order_id,provider_reference,amount,status").eq("provider", "sslcommerz").eq("provider_reference", tranId).maybeSingle();
     if (lookupError || !payment) return reply({ error: "Transaction not found" }, 404);
@@ -56,6 +58,7 @@ Deno.serve(async (req: Request) => {
     const baseValid = ["VALID", "VALIDATED"].includes(String(validation.status || "").toUpperCase())
       && safeEqual(String(validation.tran_id || ""), tranId)
       && String(validation.currency || "").toUpperCase() === "BDT"
+      && String(validation.currency_type || "").toUpperCase() === "BDT"
       && Math.abs(Number(validation.amount) - Number(payment.amount)) < 0.01;
     if (baseValid && String(validation.risk_level ?? "1") !== "0") {
       await admin.from("payments").update({ updated_at: new Date().toISOString(), metadata: { validation_status: validation.status, risk_level: validation.risk_level, manual_review_required: true } }).eq("id", payment.id).eq("status", "pending");
@@ -65,18 +68,22 @@ Deno.serve(async (req: Request) => {
       if (payment.status === "pending") await admin.from("payments").update({ status: "failed", updated_at: new Date().toISOString(), metadata: { validation_status: validation.status || "invalid", risk_level: validation.risk_level ?? null } }).eq("id", payment.id).eq("status", "pending");
       return reply({ received: true, validated: false });
     }
-    const now = new Date().toISOString();
-    const { error: paymentError } = await admin.from("payments").update({
-      status: "successful", paid_at: now, updated_at: now,
-      metadata: { val_id: valId, bank_tran_id: validation.bank_tran_id || null, card_type: validation.card_type || null, validated_at: now }
-    }).eq("id", payment.id).in("status", ["pending", "successful"]);
-    if (paymentError) return reply({ error: "Could not record payment" }, 500);
-    const { error: orderError } = await admin.from("orders").update({ payment_method: "sslcommerz", payment_status: "paid", updated_at: now }).eq("id", payment.order_id).eq("payment_status", "unpaid");
-    if (orderError) return reply({ error: "Payment validated but order update failed" }, 500);
+    const { data: linkedOrder, error: linkedOrderError } = await admin.from("orders")
+      .select("id,status,payment_status").eq("id", payment.order_id).maybeSingle();
+    if (linkedOrderError || !linkedOrder) return reply({ error: "Linked order not found" }, 404);
+    if (linkedOrder.status !== "pending" || !["unpaid", "pending", "paid"].includes(linkedOrder.payment_status)) {
+      return reply({ received: true, validated: false, reason: "Order is not eligible for payment settlement" }, 409);
+    }
+    const { data: settlement, error: settlementError } = await admin.rpc("bazarika_settle_verified_payment", {
+      p_payment_id: payment.id,
+      p_provider: "sslcommerz",
+      p_metadata: { val_id: valId, bank_tran_id: validation.bank_tran_id || null, card_type: validation.card_type || null, validated_at: new Date().toISOString() }
+    });
+    if (settlementError || !settlement?.success) return reply({ error: "Payment settlement needs review" }, 409);
     return reply({ received: true, validated: true });
   }
 
-  // Authenticated customer starts payment for an existing unpaid ShopNova order.
+  // Authenticated customer starts payment for an existing unpaid A.R.T order.
   const authHeader = req.headers.get("Authorization") || "";
   if (!authHeader.startsWith("Bearer ")) return reply({ error: "Authentication required" }, 401);
   const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
@@ -95,7 +102,7 @@ Deno.serve(async (req: Request) => {
   const { data: address } = await admin.from("addresses").select("recipient_name,phone,address_line,area,city").eq("id", order.address_id).eq("user_id", userData.user.id).maybeSingle();
   if (!address?.recipient_name || !address?.phone || !userData.user.email) return reply({ error: "A valid customer name, email and delivery phone are required for online payment" }, 400);
 
-  const { data: previousPending } = await admin.from("payments").select("id,created_at").eq("order_id", order.id).eq("provider", "sslcommerz").eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: previousPending } = await admin.from("payments").select("id,created_at").eq("order_id", order.id).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (previousPending) {
     const ageMs = Date.now() - new Date(previousPending.created_at).getTime();
     if (ageMs < 30 * 60 * 1000) return reply({ error: "A payment session is already pending for this order. Please wait or check My Orders before retrying." }, 409);
@@ -110,7 +117,7 @@ Deno.serve(async (req: Request) => {
 
   const params = new URLSearchParams({
     store_id: STORE_ID, store_passwd: STORE_PASSWORD, total_amount: amount.toFixed(2), currency: "BDT",
-    tran_id: tranId, product_category: "marketplace", product_name: "ShopNova order",
+    tran_id: tranId, product_category: "marketplace", product_name: "A.R.T order",
     product_profile: "general", shipping_method: "NO",
     cus_name: address.recipient_name,
     cus_email: userData.user.email,
