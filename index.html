@@ -1954,7 +1954,7 @@ async function reviewSupportTicket(id,status){
  toast(status==='answered'?"Customer reply sent":("Support ticket "+status.replaceAll('_',' ')));
  await adminTab("support");
 }
-async function openProductReviews(productId){
+async async function openProductReviews(productId){
  const {data,error}=await db.from("shopnova_product_reviews").select("rating,review_text,created_at,admin_reply").eq("product_id",productId).eq("status","published").order("created_at",{ascending:false}).limit(30);
  if(error){alert("Reviews could not be loaded: "+error.message);return}
  const avg=data?.length?(data.reduce((n,r)=>n+Number(r.rating),0)/data.length).toFixed(1):"—";
