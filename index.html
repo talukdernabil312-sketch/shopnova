@@ -528,9 +528,9 @@ function init(){
  loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
  document.head.appendChild(loader);
 }
-let productPage=0,productTotal=0,productQueryToken=0,productPageSize=12;
-async function loadProducts(){if(!db){products=demoProducts;productTotal=products.length}else{if(user)await loadWishlistIds()}renderCategories();await renderProducts()}
-function renderCategories(){const icons={"All":"✦","Electronics":"⌁","Mobiles":"▣","Fashion":"♧","Fashion & Apparel":"♧","Home & Living":"⌂","Beauty":"✿","Beauty & Personal Care":"✿","Sports":"⚽","Sports & Fitness":"⚽","Books":"▤","Books & Stationery":"▤","Toys":"♙","Toys & Baby Care":"♙","Gifts":"♢","Gifts & More":"♢","Food":"◉","Groceries":"◉"};let cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];document.getElementById("categories").innerHTML=cats.map(c=>"<button class=\"cat "+(activeCategory===c?"active":"")+"\" onclick=\"activeCategory='"+escapeHTML(c)+"';renderCategories();renderProducts()\"><span class=\"cat-icon\" aria-hidden=\"true\">"+(icons[c]||"◇")+"</span><span>"+escapeHTML(c==="All"?"All categories":c)+"</span></button>").join("")}
+let productPage=0,productTotal=0,productQueryToken=0,productPageSize=12,availableCategories=[];
+async function loadProducts(){if(!db){products=demoProducts;productTotal=products.length;availableCategories=[...new Set(demoProducts.map(p=>p.category))]}else{const {data:cats,error:catError}=await db.from("categories").select("name").eq("is_active",true).order("sort_order",{ascending:true}).order("name",{ascending:true});if(catError)console.warn("A.R.T categories:",catError.message);availableCategories=(cats||[]).map(x=>x.name).filter(Boolean);if(user)await loadWishlistIds()}renderCategories();await renderProducts()}
+function renderCategories(){const icons={"All":"✦","Electronics":"⌁","Mobiles":"▣","Fashion":"♧","Fashion & Apparel":"♧","Home & Living":"⌂","Beauty":"✿","Beauty & Personal Care":"✿","Sports":"⚽","Sports & Fitness":"⚽","Books":"▤","Books & Stationery":"▤","Toys":"♙","Toys & Baby Care":"♙","Gifts":"♢","Gifts & More":"♢","Food":"◉","Groceries":"◉"};let cats=["All",...availableCategories];document.getElementById("categories").innerHTML=cats.map(c=>"<button class=\"cat "+(activeCategory===c?"active":"")+"\" data-category=\""+escapeHTML(c)+"\" onclick=\"activeCategory=this.dataset.category;renderCategories();renderProducts()\"><span class=\"cat-icon\" aria-hidden=\"true\">"+(icons[c]||"◇")+"</span><span>"+escapeHTML(c==="All"?"All categories":c)+"</span></button>").join("")}
 async function loadWishlistIds(){
  if(!db||!user){wishlistIds=new Set();return}
  const {data,error}=await db.from("shopnova_wishlist").select("product_id").eq("user_id",user.id);
@@ -587,7 +587,7 @@ function paintProducts(){
 async function fetchProductPage(append=false){
  if(!db){paintProducts();return}
  const token=++productQueryToken,f=getProductFilters(),page=append?productPage+1:0;
- let query=db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,categories(name)",{count:"exact"}).eq("is_active",true);
+ let query=db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,categories!inner(name)",{count:"exact"}).eq("is_active",true);
  if(activeCategory!=="All")query=query.eq("categories.name",activeCategory);
  if(f.q){const term=f.q.replace(/[%,()_*|]/g," ").trim().slice(0,80);if(term)query=query.or(["name","brand","model","description","sku"].map(col=>col+".ilike.%"+term+"%").join(","))}
  if(f.minRaw!==""&&Number.isFinite(f.min)&&f.min>=0)query=query.gte("price",f.min);
