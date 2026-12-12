@@ -1121,7 +1121,7 @@ async function loadMyLoginHistory(){
  host.textContent="Loading account activity…";
  const {data,error}=await db.rpc("bazarika_my_login_history");
  if(error){host.textContent="Login history unavailable: "+error.message;return}
- const labels={sign_in:"Successful sign-in",account_created:"Account created",email_verified:"Email verified",email_unverified:"Email verification removed",email_changed:"Email address changed",phone_verified:"Phone verified",phone_unverified:"Phone verification removed",seller_kyc_submitted:"Seller identity submitted",seller_kyc_status_changed:"Seller identity review updated",seller_kyc_resubmitted:"Seller identity resubmitted"};
+ const labels={sign_in:"Successful sign-in",account_created:"Account created",email_verified:"Email verified",email_unverified:"Email verification removed",email_changed:"Email address changed",phone_verified:"Phone verified",phone_unverified:"Phone verification removed",password_changed:"Password changed or reset",seller_kyc_submitted:"Seller identity submitted",seller_kyc_status_changed:"Seller identity review updated",seller_kyc_resubmitted:"Seller identity resubmitted"};
  host.innerHTML=(data||[]).length?(data||[]).map(x=>"<div style='padding:8px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(labels[x.event_type]||x.event_type)+"</b><div class='muted'>"+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join(""):"No recent activity recorded yet.";
 }
 async function loadMyProfileHistory(){
