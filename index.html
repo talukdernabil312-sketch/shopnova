@@ -929,13 +929,20 @@ async function recordBazarikaDeviceSession(){
 }
 async function loadMyDevices(){
  const host=document.getElementById("myDevices");if(!host||!user||!db)return;
- host.textContent="Loading active device sessions…";
+ host.textContent="Loading active sessions…";
  try{
-  await recordBazarikaDeviceSession();
-  const {data,error}=await db.rpc("bazarika_my_devices");
-  if(error){host.textContent="Active device sessions are temporarily unavailable. Please refresh and try again.";return}
-  host.innerHTML=(data||[]).map(x=>"<div style='padding:9px 0;border-bottom:1px solid var(--border)'><b>"+escapeHTML(x.screen_class||"Device")+" · "+escapeHTML(x.platform||"Unknown platform")+"</b>"+(x.is_current_session?" <span class='tag'>Current session</span>":"")+"<div class='muted'>"+escapeHTML(x.language||"")+" · "+escapeHTML(x.timezone||"")+"</div><div class='muted'>"+escapeHTML(x.user_agent||"").slice(0,220)+"</div><div class='muted'>Session started: "+escapeHTML(new Date(x.created_at).toLocaleString())+"</div></div>").join("")||"No active device sessions are currently recorded.";
- }catch(e){host.textContent="Active device sessions are temporarily unavailable. Please refresh and try again."}
+  const {data,error}=await db.rpc("bazarika_my_auth_sessions");
+  if(error){host.textContent="Active sessions are temporarily unavailable. Please refresh and try again.";return}
+  const rows=Array.isArray(data)?data:[];
+  host.innerHTML=rows.map(x=>"<div style='padding:11px 0;border-bottom:1px solid var(--border)'><div class='row' style='justify-content:space-between;gap:8px;flex-wrap:wrap'><b>"+(x.is_current?"This device":"Other signed-in device")+"</b>"+(x.is_current?" <span class='tag'>Current session</span>":" <button class='navbtn' onclick='revokeOneBazarikaSession("+JSON.stringify(x.session_id)+")'>Sign out</button>")+"</div><div class='muted'>Started: "+escapeHTML(x.created_at?new Date(x.created_at).toLocaleString():"Unknown")+"</div><div class='muted'>Last refreshed: "+escapeHTML(x.last_refreshed_at?new Date(x.last_refreshed_at).toLocaleString():"Not available")+" · Assurance: "+escapeHTML(x.assurance_level||"unknown")+"</div></div>").join("")||"No active sessions found.";
+ }catch(_){host.textContent="Active sessions are temporarily unavailable. Please refresh and try again."}
+}
+async function revokeOneBazarikaSession(sessionId){
+ if(!user||!db||!sessionId)return;
+ if(!confirm("Sign out this device from your account?"))return;
+ const {data,error}=await db.rpc("bazarika_revoke_my_session",{p_session_id:sessionId});
+ if(error||!data){alert("This session could not be revoked. Refresh the list and try again.");return}
+ toast("Selected device signed out");await loadMyDevices();
 }
 async function revokeOtherBazarikaSessions(){
  if(!db||!user)return;
@@ -951,6 +958,51 @@ async function revokeOtherBazarikaSessions(){
  }catch(_){if(host)host.insertAdjacentHTML('beforeend',\"<div class='muted' role='status'>Session revocation is temporarily unavailable.</div>\");}
  finally{if(button)button.disabled=false}
 }
+let bazarikaMfaEnrollmentFactorId=null;
+let bazarikaMfaEnrollmentBusy=false;
+async function beginBazarikaMfaEnrollment(){
+ if(!user||!db||bazarikaMfaEnrollmentBusy)return;
+ const host=document.getElementById("bazarikaMfaSetupStatus");if(!host)return;
+ bazarikaMfaEnrollmentBusy=true;host.textContent="Preparing secure authenticator setup…";
+ try{
+  const {data,error}=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"A.R.T authenticator"});
+  if(error)throw error;
+  bazarikaMfaEnrollmentFactorId=data.id;
+  const qr=data.totp?.qr_code||"";
+  const secret=data.totp?.secret||"";
+  if(!qr||!secret)throw new Error("Authenticator setup details unavailable");
+  host.innerHTML="<div class='panel'><b>Step 1 — Scan this QR code</b><div style='margin:10px 0;text-align:center'><img alt='Authenticator enrollment QR code' src='"+escapeHTML(qr)+"' style='width:190px;height:190px;max-width:100%;image-rendering:pixelated'></div><div class='muted'>If scanning is unavailable, enter this secret manually in your authenticator app:</div><code style='display:block;overflow-wrap:anywhere;padding:10px;background:#f4f6fb;border-radius:8px;margin:8px 0'>"+escapeHTML(secret)+"</code><div class='notice'>Keep this setup secret private. Do not send it to anyone. This secret will not be stored in A.R.T application logs.</div><div class='field'><label>Step 2 — Enter the 6-digit code from your app</label><input id='bazarikaMfaEnrollCode' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='000000'></div><button class='primary' id='bazarikaMfaEnrollVerify' onclick='verifyBazarikaMfaEnrollment()'>Verify and enable</button> <button class='navbtn' onclick='cancelBazarikaMfaEnrollment()'>Cancel setup</button></div>";
+ }catch(_){host.textContent="Could not start authenticator setup. Please try again."}
+ finally{bazarikaMfaEnrollmentBusy=false}
+}
+async function verifyBazarikaMfaEnrollment(){
+ const host=document.getElementById("bazarikaMfaSetupStatus");
+ const code=(document.getElementById("bazarikaMfaEnrollCode")?.value||"").replace(/\\D/g,"");
+ const btn=document.getElementById("bazarikaMfaEnrollVerify");
+ if(!bazarikaMfaEnrollmentFactorId||code.length!==6){if(host)host.insertAdjacentText("beforeend"," Enter a valid 6-digit code.");return}
+ if(btn)btn.disabled=true;
+ try{
+  const challenge=await db.auth.mfa.challenge({factorId:bazarikaMfaEnrollmentFactorId});
+  if(challenge.error)throw challenge.error;
+  const result=await db.auth.mfa.verify({factorId:bazarikaMfaEnrollmentFactorId,challengeId:challenge.data.id,code});
+  if(result.error)throw result.error;
+  const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(assurance.error||assurance.data?.currentLevel!=="aal2")throw new Error("AAL2 confirmation unavailable");
+  bazarikaMfaEnrollmentFactorId=null;
+  if(host)host.innerHTML="<div class='notice success'>Two-step verification enabled successfully on this account.</div>";
+  toast("Authenticator enabled");
+  await loadAccountSecurityCenter();
+ }catch(_){if(host)host.insertAdjacentHTML("beforeend","<div class='muted' role='status'>Code not accepted or verification failed. Check your authenticator and try again.</div>");}
+ finally{if(btn)btn.disabled=false}
+}
+async function cancelBazarikaMfaEnrollment(){
+ const host=document.getElementById("bazarikaMfaSetupStatus");
+ if(bazarikaMfaEnrollmentFactorId){
+  try{await db.auth.mfa.unenroll({factorId:bazarikaMfaEnrollmentFactorId})}catch(_){}
+ }
+ bazarikaMfaEnrollmentFactorId=null;
+ if(host)host.textContent="Authenticator setup cancelled.";
+}
 async function loadAccountSecurityCenter(){
  const host=document.getElementById("accountSecurityCenter");if(!host||!user||!db)return;
  host.textContent="Checking account protection…";
@@ -965,7 +1017,8 @@ async function loadAccountSecurityCenter(){
   const session=sessionResult.data?.session;
   const alerts=alertResult.data||[];
   const alertHtml=alertError?"<div class='muted'>Security alerts are temporarily unavailable.</div>":alerts.length?alerts.map(a=>"<div style='padding:8px 0;border-top:1px solid var(--border)'><b>"+escapeHTML(a.title||"Security notice")+"</b><div>"+escapeHTML(a.message||"")+"</div><small class='muted'>"+escapeHTML(new Date(a.created_at).toLocaleString())+"</small></div>").join(""):"<div class='muted'>No security alerts recorded yet.</div>";
-  host.innerHTML="<div style='margin:12px 0'><button class='navbtn' id='revokeOtherSessionsBtn' onclick='revokeOtherBazarikaSessions()'>Sign out other devices</button></div><div class='row' style='justify-content:space-between;gap:10px;flex-wrap:wrap'><div><b>Current sign-in</b><div class='muted'>"+(sessionError?"Session status unavailable":session?"Signed in on this device":"No active session detected")+"</div></div><div><b>Two-step verification</b><div class='muted'>"+(factorError?"Status unavailable":verified.length?verified.length+" verified authenticator"+(verified.length===1?"":"s"):"Not enabled — consider adding an authenticator")+"</div></div></div><div style='margin-top:12px'><b>Recent security alerts</b>"+alertHtml+"</div><div class='muted' style='margin-top:10px'>Device descriptions are self-reported. A new-device alert is a security signal, not proof that an account was compromised.</div>";
+  host.innerHTML="<div style='margin:12px 0'><button class='navbtn' id='revokeOtherSessionsBtn' onclick='revokeOtherBazarikaSessions()'>Sign out other devices</button> <button class='navbtn' onclick='loadMyDevices()'>Refresh sessions</button></div><div class='row' style='justify-content:space-between;gap:10px;flex-wrap:wrap'><div><b>Current sign-in</b><div class='muted'>"+(sessionError?"Session status unavailable":session?"Signed in on this device":"No active session detected")+"</div></div><div><b>Two-step verification</b><div class='muted'>"+(factorError?"Status unavailable":verified.length?verified.length+" verified authenticator"+(verified.length===1?"":"s"):"Not enabled")+"</div></div></div><div style='margin-top:12px'><b>Authenticator app (TOTP)</b><div class='muted' style='margin:5px 0 9px'>Add an authenticator app to strengthen sign-in and protect sensitive account actions.</div>"+(factorError?"<div class='muted'>Authenticator status unavailable.</div>":verified.length?"<div class='muted'>Authenticator protection is active.</div>":"<button class='primary' onclick='beginBazarikaMfaEnrollment()'>Set up authenticator</button>")+"<div id='bazarikaMfaSetupStatus' class='muted' role='status' aria-live='polite'></div></div><div style='margin-top:12px'><b>Active sessions</b><div id='myDevices' class='muted'>Loading active sessions…</div></div><div style='margin-top:12px'><b>Recent security alerts</b>"+alertHtml+"</div><div class='muted' style='margin-top:10px'>Session records come from Supabase Auth. A device label is not proof of physical identity. Signing out revokes refresh sessions; existing access tokens can remain valid until expiry.</div>";
+  setTimeout(loadMyDevices,0);
  }catch(_){host.textContent="Account security status is temporarily unavailable. Please refresh and try again."}
 }
 function refreshBazarikaEmailStatus(){
