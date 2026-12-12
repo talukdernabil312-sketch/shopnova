@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const valId = String(form.get("val_id") || "");
     if (!incomingStoreId || incomingStoreId !== STORE_ID) return reply({ error: "Invalid merchant store ID" }, 401);
     if (!tranId || !valId) return reply({ error: "Missing transaction validation fields" }, 400);
-    const { data: payment, error: lookupError } = await admin.from("payments").select("id,order_id,provider_reference,amount,status").eq("provider", "sslcommerz").eq("provider_reference", tranId).maybeSingle();
+    const { data: payment, error: lookupError } = await admin.from("payments").select("id,order_id,provider_reference,amount,status,metadata").eq("provider", "sslcommerz").eq("provider_reference", tranId).maybeSingle();
     if (lookupError || !payment) return reply({ error: "Transaction not found" }, 404);
     const validationUrl = new URL(`${API_BASE}/validator/api/validationserverAPI.php`);
     validationUrl.searchParams.set("val_id", valId);
@@ -79,8 +79,14 @@ Deno.serve(async (req: Request) => {
       p_provider: "sslcommerz",
       p_metadata: { val_id: valId, bank_tran_id: validation.bank_tran_id || null, card_type: validation.card_type || null, validated_at: new Date().toISOString() }
     });
-    if (settlementError || !settlement?.success) return reply({ error: "Payment settlement needs review" }, 409);
-    return reply({ received: true, validated: true });
+    if (settlementError || !settlement?.success) {
+      await admin.from("payments").update({
+        updated_at: new Date().toISOString(),
+        metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, val_id: valId, bank_tran_id: validation.bank_tran_id || null, verified_at: now, settlement_error: settlementError?.message || "Payment is no longer in a payable state" }
+      }).eq("id", payment.id);
+      return reply({ received: true, validated: true, settled: false, manual_review_required: true }, 409);
+    }
+    return reply({ received: true, validated: true, settled: true, already_settled: settlement.already_settled === true });
   }
 
   // Authenticated customer starts payment for an existing unpaid A.R.T order.
