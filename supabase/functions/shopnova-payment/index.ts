@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
       && String(validation.currency_type || "").toUpperCase() === "BDT"
       && Math.abs(Number(validation.amount) - Number(payment.amount)) < 0.01;
     if (baseValid && String(validation.risk_level ?? "1") !== "0") {
-      await admin.from("payments").update({ updated_at: new Date().toISOString(), metadata: { validation_status: validation.status, risk_level: validation.risk_level, manual_review_required: true } }).eq("id", payment.id).eq("status", "pending");
+      await admin.from("payments").update({ updated_at: new Date().toISOString(), metadata: { ...(payment.metadata || {}), validation_status: validation.status, risk_level: validation.risk_level, manual_review_required: true, verified_at: new Date().toISOString() } }).eq("id", payment.id).eq("status", "pending");
       return reply({ received: true, validated: false, manual_review_required: true });
     }
     if (!baseValid) {
@@ -72,7 +72,8 @@ Deno.serve(async (req: Request) => {
       .select("id,status,payment_status").eq("id", payment.order_id).maybeSingle();
     if (linkedOrderError || !linkedOrder) return reply({ error: "Linked order not found" }, 404);
     if (linkedOrder.status !== "pending" || !["unpaid", "pending", "paid"].includes(linkedOrder.payment_status)) {
-      return reply({ received: true, validated: false, reason: "Order is not eligible for payment settlement" }, 409);
+      if (payment.status !== "successful") await admin.from("payments").update({ updated_at: new Date().toISOString(), metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, val_id: valId, bank_tran_id: validation.bank_tran_id || null, verified_at: new Date().toISOString(), settlement_error: "Gateway verified payment but order is no longer eligible" } }).eq("id", payment.id);
+      return reply({ received: true, validated: true, settled: false, manual_review_required: true, reason: "Order is not eligible for automatic settlement" }, 409);
     }
     const { data: settlement, error: settlementError } = await admin.rpc("bazarika_settle_verified_payment", {
       p_payment_id: payment.id,
@@ -82,7 +83,7 @@ Deno.serve(async (req: Request) => {
     if (settlementError || !settlement?.success) {
       await admin.from("payments").update({
         updated_at: new Date().toISOString(),
-        metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, val_id: valId, bank_tran_id: validation.bank_tran_id || null, verified_at: now, settlement_error: settlementError?.message || "Payment is no longer in a payable state" }
+        metadata: { ...(payment.metadata || {}), verified_success_requires_review: true, val_id: valId, bank_tran_id: validation.bank_tran_id || null, verified_at: new Date().toISOString(), settlement_error: settlementError?.message || "Payment is no longer in a payable state" }
       }).eq("id", payment.id);
       return reply({ received: true, validated: true, settled: false, manual_review_required: true }, 409);
     }
