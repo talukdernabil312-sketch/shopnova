@@ -2464,9 +2464,9 @@ async function reviewPayout(id,status){
   paid:"Confirm that the payout has ALREADY been sent to the seller outside Bazarika. This only records the completed payment."
  };
  if(!confirm(messages[status]))return;
- const {data,error}=await db.from("shopnova_payout_requests").update({status,admin_note:note||null,...(status==="paid"?{payout_reference}: {})}).eq("id",id).select("id,status,payout_reference").maybeSingle();
+ const {data,error}=await db.rpc("bazarika_owner_review_payout_request",{p_request_id:id,p_status:status,p_admin_note:note||null,p_payout_reference:payout_reference});
  if(error){alert("Payout update failed: "+error.message);return}
- if(!data){alert("No payout was updated. Check administrator access and current request status.");return}
+ if(!data?.id){alert("No payout was updated. Check Owner access, MFA and the current request status.");return}
  toast("Payout "+status);await adminTab("payouts");
 }
 async function sellerAddProductForm(){
