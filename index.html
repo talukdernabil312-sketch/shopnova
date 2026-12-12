@@ -1739,7 +1739,7 @@ async function adminTab(which,existing){
    if(authEventError){
     authEventHost.innerHTML='<div class="notice danger">Recent account events unavailable. Owner access and MFA verification may be required.</div>';
    }else{
-    const eventLabels={sign_in:'Successful sign-in',account_created:'Account created',email_verified:'Email verified',email_unverified:'Email verification removed',email_changed:'Email address changed',phone_verified:'Phone verified',phone_unverified:'Phone verification removed',password_changed:'Password changed'};
+    const eventLabels={sign_in:'Successful sign-in',new_device_session:'New device session',account_created:'Account created',email_verified:'Email verified',email_unverified:'Email verification removed',email_changed:'Email address changed',phone_verified:'Phone verified',phone_unverified:'Phone verification removed',password_changed:'Password changed'};
     authEventHost.innerHTML=(authEvents||[]).length?(authEvents||[]).map(x=>'<article class="panel" style="margin:8px 0"><b>'+escapeHTML(eventLabels[x.event_type]||x.event_type)+'</b><div class="muted">'+escapeHTML(x.account_email||x.user_id||'Account')+' · '+escapeHTML(new Date(x.event_at).toLocaleString())+'</div><div class="muted">'+escapeHTML([x.device_class||x.screen_class,x.platform].filter(Boolean).join(' · ')||'Device details unavailable')+'</div>'+(x.user_agent?'<div class="muted">'+escapeHTML(x.user_agent)+'</div>':'')+'</article>').join(''):'<div class="empty">No account security events recorded yet.</div>';
    }
   }
