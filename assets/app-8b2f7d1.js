@@ -764,7 +764,7 @@ async function startBazarikaLoginMfaChallenge(){
  const {data,error}=await db.auth.mfa.listFactors();
  const factor=(data?.totp||[]).find(x=>x.id===factorId&&x.status==="verified");
  if(error||!factor){if(msg)msg.textContent="That authenticator is unavailable. Please sign in again.";return}
- bazarikaMfaLoginAttempts=0;bazarikaMfaLoginBusy=false;
+ bazarikaMfaLoginBusy=false;
  modal('<h2>Two-step verification</h2><p class="muted">Enter the 6-digit code from '+escapeHTML(factor.friendly_name||"your authenticator")+'. You have a limited number of attempts.</p><div class="field"><label>Authenticator code</label><input id="bazarikaMfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" id="bazarikaMfaLoginVerifyBtn" onclick="verifyBazarikaLoginMfa(\''+factor.id+'\')">Verify & sign in</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 async function verifyBazarikaLoginMfa(factorId){
