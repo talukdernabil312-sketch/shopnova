@@ -1739,9 +1739,52 @@ async function revokeBazarikaStaff(id){
  toast("Staff access revoked");await renderOwnerStaffControl(document.getElementById("staffPortalContent"));
 }
 
+let bazarikaOwnerMfaFactorId=null;
+let bazarikaOwnerMfaChallengeId=null;
+async function openBazarikaOwnerMfa(){
+ if(!db||!user){openAuth();return}
+ const {data,error}=await db.auth.mfa.listFactors();
+ if(error){modal('<h2>Owner security</h2><div class="notice danger">MFA settings could not be loaded. Please try again.</div>');return}
+ const factors=[...(data?.totp||[])];
+ const verified=factors.filter(x=>x.status==='verified');
+ const rows=factors.length?factors.map((x,i)=>'<div class="notice">'+escapeHTML(x.friendly_name||('Authenticator '+(i+1)))+' · '+escapeHTML(x.status)+'</div>').join(''):'<div class="notice danger">No authenticator is enrolled. Critical Owner actions remain locked until MFA setup is complete.</div>';
+ modal('<h2>Owner two-step security</h2><p class="muted">Use an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password. Keep the setup secret private.</p><div class="notice">'+(verified.length?'Verified authenticator active.':'MFA is not yet active.')+'</div>'+rows+(verified.length?'':'<button class="primary" id="ownerMfaStartBtn" onclick="startBazarikaOwnerMfaEnrollment()">Set up authenticator</button>')+'<div class="muted" id="ownerMfaMsg" role="status" aria-live="polite"></div>');
+}
+async function startBazarikaOwnerMfaEnrollment(){
+ const msg=document.getElementById('ownerMfaMsg');const btn=document.getElementById('ownerMfaStartBtn');
+ if(!db||!user||!msg)return;
+ if(btn)btn.disabled=true;msg.textContent='Preparing secure authenticator setup…';
+ try{
+  const {data,error}=await db.auth.mfa.enroll({factorType:'totp',friendlyName:'A.R.T Owner Authenticator'});
+  if(error)throw error;
+  bazarikaOwnerMfaFactorId=data.id;
+  const challenge=await db.auth.mfa.challenge({factorId:data.id});
+  if(challenge.error)throw challenge.error;
+  bazarikaOwnerMfaChallengeId=challenge.data.id;
+  const qr=data.totp?.qr_code||'';
+  const secret=data.totp?.secret||'';
+  msg.innerHTML='<p>1. Scan this QR code with your authenticator app.</p>'+(qr?'<img alt="Authenticator setup QR code" style="display:block;width:220px;max-width:100%;margin:12px auto" src="'+qr+'">':'')+'<p class="muted">If you cannot scan it, enter this setup key manually:</p><p style="font-weight:700;word-break:break-all">'+escapeHTML(secret)+'</p><p class="muted">2. Enter the 6-digit code shown in the app.</p><div class="field"><label>Authenticator code</label><input id="ownerMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary" id="ownerMfaVerifyBtn" onclick="verifyBazarikaOwnerMfaEnrollment()">Verify and enable MFA</button>';
+ }catch(e){msg.textContent='Authenticator setup could not start. Please try again.';if(btn)btn.disabled=false}
+}
+async function verifyBazarikaOwnerMfaEnrollment(){
+ const msg=document.getElementById('ownerMfaMsg');const code=(document.getElementById('ownerMfaCode')?.value||'').replace(/\s/g,'');
+ const btn=document.getElementById('ownerMfaVerifyBtn');
+ if(!msg||!bazarikaOwnerMfaFactorId||!bazarikaOwnerMfaChallengeId)return;
+ if(!/^\d{6}$/.test(code)){msg.textContent='Enter the 6-digit code from your authenticator app.';return}
+ if(btn)btn.disabled=true;msg.textContent='Verifying authenticator…';
+ try{
+  const {error}=await db.auth.mfa.verify({factorId:bazarikaOwnerMfaFactorId,challengeId:bazarikaOwnerMfaChallengeId,code});
+  if(error)throw error;
+  bazarikaOwnerMfaFactorId=null;bazarikaOwnerMfaChallengeId=null;
+  const {data:sessionData,error:refreshError}=await db.auth.refreshSession();
+  if(refreshError)throw refreshError;
+  applyBazarikaAuthAssurance(sessionData.session);
+  modal('<h2>Two-step security enabled</h2><div class="notice">Your authenticator is verified. Owner critical actions can now be used after an AAL2 verification.</div><button class="primary" onclick="openBazarikaOwnerMfa()">View security status</button>');
+ }catch(e){msg.textContent='Code verification failed. Check the current code and try again.';if(btn)btn.disabled=false}
+}
 function openAdmin(){document.getElementById("adminPanel").classList.remove("hidden");document.getElementById("adminPanel").scrollIntoView({behavior:"smooth"});renderAdmin()}
 function closeAdmin(){document.getElementById("adminPanel").classList.add("hidden")}
-async function renderAdmin(){let el=document.getElementById("adminContent");if(!db||!user){el.innerHTML='<div class="notice">Owner dashboard: sign in with the A.R.T owner account.</div><button class="primary" onclick="openAuth()">Sign in</button>';return}if(user.app_metadata?.role!=="admin"){el.innerHTML='<div class="notice danger">Access denied. This account does not have the Bazarika admin role.</div>';return}let [{count:pc},{count:oc},{data:orders}]=await Promise.all([db.from("products").select("*",{count:"exact",head:true}),db.from("orders").select("*",{count:"exact",head:true}),db.from("orders").select("*").order("created_at",{ascending:false}).limit(20)]);el.innerHTML=`<div class="adminstats"><div class="stat"><span class="muted">Products</span><b>${pc||0}</b></div><div class="stat"><span class="muted">Orders</span><b>${oc||0}</b></div><div class="stat"><span class="muted">Latest orders</span><b>${orders?.length||0}</b></div></div><div class="tabbar"><button class="active" onclick="adminTab('orders')">Orders</button><button onclick="adminTab('products')">Products</button><button onclick="adminTab('sellers')">Seller management</button><button onclick="adminTab('customers')">Customers</button><button onclick="adminTab('payouts')">Payout requests</button><button onclick="adminTab('finance')">Finance & Commission</button><button onclick="adminTab('returns')">Return requests</button><button onclick="adminTab('support')">Support tickets</button><button onclick="adminTab('reviews')">Product reviews</button><button onclick="adminTab('reports')">Product reports</button><button onclick="adminTab('coupons')">Coupons & Discounts</button><button onclick="adminTab('shipping')">Shipping & Delivery</button><button onclick="adminTab('tracking')">Courier Tracking</button><button onclick="adminTab('deliveryProofs')">Delivery Proof Review</button><button onclick="adminTab('customerDisputes')">Customer Delivery Disputes</button><button onclick="adminTab('audit')">Staff Audit Log</button><button onclick="adminTab('security')">Security & Fraud</button><button onclick="adminTab('deletions')">Account deletion requests</button></div><div id="adminTabBody"></div>`;adminTab("orders",orders||[])}
+async function renderAdmin(){let el=document.getElementById("adminContent");if(!db||!user){el.innerHTML='<div class="notice">Owner dashboard: sign in with the A.R.T owner account.</div><button class="primary" onclick="openAuth()">Sign in</button>';return}if(user.app_metadata?.role!=="admin"){el.innerHTML='<div class="notice danger">Access denied. This account does not have the Bazarika admin role.</div>';return}let [{count:pc},{count:oc},{data:orders}]=await Promise.all([db.from("products").select("*",{count:"exact",head:true}),db.from("orders").select("*",{count:"exact",head:true}),db.from("orders").select("*").order("created_at",{ascending:false}).limit(20)]);el.innerHTML=`<div class="adminstats"><div class="stat"><span class="muted">Products</span><b>${pc||0}</b></div><div class="stat"><span class="muted">Orders</span><b>${oc||0}</b></div><div class="stat"><span class="muted">Latest orders</span><b>${orders?.length||0}</b></div></div><div class="notice" style="margin-bottom:12px"><b>Owner security:</b> <button class="navbtn" onclick="openBazarikaOwnerMfa()">Manage two-step verification (MFA)</button></div><div class="tabbar"><button class="active" onclick="adminTab('orders')">Orders</button><button onclick="adminTab('products')">Products</button><button onclick="adminTab('sellers')">Seller management</button><button onclick="adminTab('customers')">Customers</button><button onclick="adminTab('payouts')">Payout requests</button><button onclick="adminTab('finance')">Finance & Commission</button><button onclick="adminTab('returns')">Return requests</button><button onclick="adminTab('support')">Support tickets</button><button onclick="adminTab('reviews')">Product reviews</button><button onclick="adminTab('reports')">Product reports</button><button onclick="adminTab('coupons')">Coupons & Discounts</button><button onclick="adminTab('shipping')">Shipping & Delivery</button><button onclick="adminTab('tracking')">Courier Tracking</button><button onclick="adminTab('deliveryProofs')">Delivery Proof Review</button><button onclick="adminTab('customerDisputes')">Customer Delivery Disputes</button><button onclick="adminTab('audit')">Staff Audit Log</button><button onclick="adminTab('security')">Security & Fraud</button><button onclick="adminTab('deletions')">Account deletion requests</button></div><div id="adminTabBody"></div>`;adminTab("orders",orders||[])}
 async function loadFraudInvestigationCases(){
  const host=document.getElementById('fraudInvestigationCases');if(!host||!db)return;
  host.textContent='Loading owner investigation cases…';
