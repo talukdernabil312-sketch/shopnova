@@ -2,7 +2,7 @@
 const CONFIG={SUPABASE_URL:"https://dqijdkmobvcjojckgbvg.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_gg5mCVIZyyXmIntU7DsSQQ_tbhK68tN"};
 let customerOrderCache=[];
 let notificationChannel=null;
-let db=null,user=null,products=[],activeCategory="All",productVisibleLimit=12,productFilterSignature="",cart=(()=>{try{const saved=localStorage.getItem("bazarika_cart"),legacy=localStorage.getItem("shopnova_cart");if(saved!==null)return JSON.parse(saved);if(legacy!==null){localStorage.setItem("bazarika_cart",legacy);localStorage.removeItem("shopnova_cart");return JSON.parse(legacy)}return []}catch(e){return []}})(),wishlistIds=new Set(),recentlyViewedIds=(()=>{try{const saved=localStorage.getItem("bazarika_recently_viewed"),legacy=localStorage.getItem("shopnova_recently_viewed");if(saved!==null)return JSON.parse(saved).slice(0,8);if(legacy!==null){localStorage.setItem("bazarika_recently_viewed",legacy);localStorage.removeItem("shopnova_recently_viewed");return JSON.parse(legacy).slice(0,8)}return []}catch(e){return []}})(),compareProductIds=(()=>{try{const saved=localStorage.getItem("bazarika_compare"),legacy=localStorage.getItem("shopnova_compare");if(saved!==null)return JSON.parse(saved).slice(0,3);if(legacy!==null){localStorage.setItem("bazarika_compare",legacy);localStorage.removeItem("shopnova_compare");return JSON.parse(legacy).slice(0,3)}return []}catch(e){return []}})()
+let db=null,user=null,products=[],activeCategory="All",productVisibleLimit=12,productFilterSignature="",cart=(()=>{try{const saved=localStorage.getItem("bazarika_cart_guest"),legacy=localStorage.getItem("bazarika_cart")??localStorage.getItem("shopnova_cart");if(saved!==null)return JSON.parse(saved);if(legacy!==null){localStorage.setItem("bazarika_cart_guest",legacy);localStorage.removeItem("bazarika_cart");localStorage.removeItem("shopnova_cart");return JSON.parse(legacy)}return []}catch(e){return []}})(),wishlistIds=new Set(),recentlyViewedIds=(()=>{try{const saved=localStorage.getItem("bazarika_recently_viewed"),legacy=localStorage.getItem("shopnova_recently_viewed");if(saved!==null)return JSON.parse(saved).slice(0,8);if(legacy!==null){localStorage.setItem("bazarika_recently_viewed",legacy);localStorage.removeItem("shopnova_recently_viewed");return JSON.parse(legacy).slice(0,8)}return []}catch(e){return []}})(),compareProductIds=(()=>{try{const saved=localStorage.getItem("bazarika_compare"),legacy=localStorage.getItem("shopnova_compare");if(saved!==null)return JSON.parse(saved).slice(0,3);if(legacy!==null){localStorage.setItem("bazarika_compare",legacy);localStorage.removeItem("shopnova_compare");return JSON.parse(legacy).slice(0,3)}return []}catch(e){return []}})()
 const demoProducts=[
 {id:"d1",name:"Wireless Bluetooth Headphones",category:"Electronics",price:1850,stock:18,emoji:"🎧",description:"Comfortable wireless sound for everyday use."},
 {id:"d2",name:"Everyday Smart Watch",category:"Electronics",price:2450,stock:12,emoji:"⌚",description:"A clean, modern smartwatch for daily routines."},
@@ -207,7 +207,46 @@ async function loadSellerStoreProducts(sellerId,page=0,append=false,ownerToken=s
  modal('<div class="seller-store-heading"><span class="seller-store-mark">A</span><div><h2>'+escapeHTML(sellerStoreInfo.store_name||"A.R.T Seller")+'</h2><p>Verified A.R.T seller · '+Number(count||0)+' published product(s)</p></div></div>'+(sellerStoreInfo.description?'<p class="muted">'+escapeHTML(sellerStoreInfo.description)+'</p>':'')+(cards?'<div class="grid">'+cards+'</div>':'<div class="empty">This seller has no published products yet.</div>')+(remaining>0?'<button class="navbtn" style="width:100%;margin-top:14px" onclick="loadSellerStoreProducts(\''+escapeHTML(sellerId)+'\','+(page+1)+',true)">Load more products · '+remaining+' remaining</button>':''));
 }
 
-function saveCart(){localStorage.setItem("bazarika_cart",JSON.stringify(cart));updateCart()}
+let bazarikaCartSyncQueue=Promise.resolve();
+let bazarikaCartHydrating=false;
+function bazarikaCartStorageKey(){return user?.id?"bazarika_cart_"+user.id:"bazarika_cart_guest"}
+function saveCart(){
+ localStorage.setItem(bazarikaCartStorageKey(),JSON.stringify(cart));updateCart();
+ if(db&&user&&!bazarikaCartHydrating){
+  bazarikaCartSyncQueue=bazarikaCartSyncQueue.then(()=>syncBazarikaCartToDatabase()).catch(error=>console.warn("A.R.T cart sync:",error?.message||error));
+ }
+}
+async function syncBazarikaCartToDatabase(){
+ const uid=user?.id;if(!db||!uid)return;
+ const rows=cart.filter(x=>/^[0-9a-f-]{36}$/i.test(String(x.id))).map(x=>({user_id:uid,product_id:String(x.id),quantity:Math.max(1,Math.floor(Number(x.qty)||1))}));
+ const {data:existing,error:readError}=await db.from("cart_items").select("product_id").eq("user_id",uid);
+ if(readError)throw readError;
+ if(rows.length){const {error}=await db.from("cart_items").upsert(rows,{onConflict:"user_id,product_id"});if(error)throw error;}
+ const keep=new Set(rows.map(x=>x.product_id));
+ const remove=(existing||[]).map(x=>String(x.product_id)).filter(id=>!keep.has(id));
+ if(remove.length){const {error}=await db.from("cart_items").delete().eq("user_id",uid).in("product_id",remove);if(error)throw error;}
+}
+async function loadBazarikaCartFromDatabase(){
+ const uid=user?.id;if(!db||!uid)return;
+ const guestCart=Array.isArray(cart)?cart.slice():[];
+ const {data:serverRows,error:cartError}=await db.from("cart_items").select("product_id,quantity").eq("user_id",uid);
+ if(cartError)throw cartError;
+ if(user?.id!==uid)return;
+ const ids=[...new Set([...(serverRows||[]).map(x=>String(x.product_id)),...guestCart.map(x=>String(x.id)).filter(id=>/^[0-9a-f-]{36}$/i.test(id))])];
+ if(!ids.length){bazarikaCartHydrating=true;cart=[];localStorage.setItem("bazarika_cart_"+uid,"[]");localStorage.removeItem("bazarika_cart_guest");bazarikaCartHydrating=false;updateCart();return;}
+ const {data:liveProducts,error:productError}=await db.from("products").select("id,name,price,stock_quantity,is_active,image_url").in("id",ids).eq("is_active",true);
+ if(productError)throw productError;
+ if(user?.id!==uid)return;
+ const serverQty=new Map((serverRows||[]).map(x=>[String(x.product_id),Number(x.quantity)||0]));
+ const localById=new Map(guestCart.map(x=>[String(x.id),x]));
+ const merged=(liveProducts||[]).map(p=>{
+  const local=localById.get(String(p.id));
+  const qty=Math.min(Number(p.stock_quantity)||0,Math.max(serverQty.get(String(p.id))||0,Number(local?.qty)||0));
+  return qty>0?{id:p.id,name:p.name,price:Number(p.price),qty,stock:Number(p.stock_quantity)||0,image_url:p.image_url||null}:null;
+ }).filter(Boolean);
+ bazarikaCartHydrating=true;cart=merged;localStorage.setItem("bazarika_cart_"+uid,JSON.stringify(cart));localStorage.removeItem("bazarika_cart_guest");localStorage.removeItem("bazarika_cart");localStorage.removeItem("shopnova_cart");bazarikaCartHydrating=false;updateCart();
+ await syncBazarikaCartToDatabase();
+}
 function updateCart(){const count=cart.reduce((a,x)=>a+x.qty,0);const topCount=document.getElementById("cartCount"),bottomCount=document.getElementById("bottomCartCount");if(topCount)topCount.textContent=count;if(bottomCount)bottomCount.textContent=count}
 function modal(html){document.getElementById("modalContent").innerHTML=html;document.getElementById("modalBack").classList.remove("hidden")}
 function closeModal(){document.getElementById("modalBack").classList.add("hidden")}
@@ -651,7 +690,9 @@ let pendingBazarikaMfaUser=null;
 let bazarikaAuthAssuranceVersion=0;
 function applyBazarikaAuthAssurance(session){
  const version=++bazarikaAuthAssuranceVersion;
+ const previousUserId=user?.id||null;
  if(!session?.user){
+  if(previousUserId){cart=[];localStorage.setItem("bazarika_cart_guest","[]");updateCart();}
   pendingBazarikaMfaUser=null;user=null;
   refreshAccount();refreshNotificationCount();bindNotificationRealtime();
   return;
@@ -674,8 +715,10 @@ function applyBazarikaAuthAssurance(session){
     modal('<h2>Two-step verification</h2><p class="muted">Verify your authenticator before accessing your account. You may choose your backup authenticator.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
     return;
    }
+   if(previousUserId&&previousUserId!==session.user.id){cart=[];localStorage.setItem("bazarika_cart_guest","[]");updateCart();}
    pendingBazarikaMfaUser=null;user=session.user;
    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadWishlistIds();recordBazarikaDeviceSession();
+   loadBazarikaCartFromDatabase().catch(error=>console.warn("A.R.T saved cart could not be restored:",error?.message||error));
   }catch(_){
    if(version!==bazarikaAuthAssuranceVersion)return;
    pendingBazarikaMfaUser=session.user;user=null;
