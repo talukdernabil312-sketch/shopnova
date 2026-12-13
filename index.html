@@ -735,19 +735,24 @@ async function saveRecoveredPassword(){
  }catch(e){m.textContent='Could not complete password recovery. Please try again.'}
  finally{if(b)b.disabled=false}
 }
+let bazarikaAuthRequestBusy=false;
 async function auth(mode){
- const email=document.getElementById("authEmail").value.trim();
- const password=document.getElementById("authPass").value;
+ const email=(document.getElementById("authEmail")?.value||"").trim().toLowerCase();
+ const password=document.getElementById("authPass")?.value||"";
  const name=(document.getElementById("authFullName")?.value||"").trim();
  const msg=document.getElementById("authMsg");
+ if(!msg)return;
+ if(mode!=="signup"&&mode!=="signin"){msg.textContent="Choose sign in or create account.";return}
+ if(bazarikaAuthRequestBusy)return;
  if(!db){msg.textContent="Account service is unavailable. Please refresh and try again.";return}
- if(!email||!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Please enter a valid email address.";return}
- if(mode==="signup"&&name.length<2){document.getElementById("signupNameWrap").style.display="block";msg.textContent="Please enter your full name.";return}
+ if(!email||!/^(?:\\S+@\\S+\\.\\S+)$/.test(email)){msg.textContent="Please enter a valid email address.";return}
+ if(mode==="signup"&&name.length<2){const wrap=document.getElementById("signupNameWrap");if(wrap)wrap.style.display="block";msg.textContent="Please enter your full name.";return}
  if(mode==="signup"&&password.length<10){msg.textContent="For a new account, use a password with at least 10 characters.";return}
  if(mode==="signin"&&password.length<8){msg.textContent="Enter your password (at least 8 characters).";return}
+ bazarikaAuthRequestBusy=true;
+ const buttons=Array.from(document.querySelectorAll("#modal button"));
+ buttons.forEach(button=>button.disabled=true);
  msg.textContent=mode==="signup"?"Creating your account…":"Signing in…";
- const button=document.querySelector("#modal .primary");
- if(button)button.disabled=true;
  try{
   const r=mode==="signup"
    ?await db.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:window.location.origin+window.location.pathname}})
@@ -766,7 +771,7 @@ async function auth(mode){
    msg.textContent="Checking your account security requirements…";
   }
  }catch(error){msg.textContent="Something went wrong. Please try again.";}
- finally{if(button)button.disabled=false}
+ finally{bazarikaAuthRequestBusy=false;buttons.forEach(button=>{if(button.isConnected)button.disabled=false})}
 }
 
 function bindNotificationRealtime(){
