@@ -510,6 +510,7 @@ function init(){
     if(error)console.warn("Bazarika session restore:",error.message);
     loadProducts();
     applyBazarikaAuthAssurance(data?.session||null);
+    handleBazarikaPaymentReturn();
    }).catch(error=>{console.error("Bazarika auth startup:",error);applyBazarikaAuthAssurance(null)});
    db.auth.onAuthStateChange((event,s)=>{
     applyBazarikaAuthAssurance(s||null);
@@ -527,6 +528,22 @@ function init(){
  loader.onload=startAuth;
  loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
  document.head.appendChild(loader);
+}
+let bazarikaPaymentReturnHandled=false;
+function handleBazarikaPaymentReturn(){
+ if(bazarikaPaymentReturnHandled)return;
+ const params=new URLSearchParams(window.location.search);
+ const payment=params.get('payment');
+ if(!payment||!['moneybag','success','fail','cancel'].includes(payment))return;
+ bazarikaPaymentReturnHandled=true;
+ const provider=payment==='moneybag'?'Moneybag':'SSLCOMMERZ';
+ const status=params.get('status');
+ const message=status==='success'
+  ?'Gateway callback received. Final payment status must be confirmed from your secure order record.'
+  :payment==='fail'?'Payment was not confirmed. Your order may remain unpaid; check My Orders before trying again.'
+  :payment==='cancel'?'You cancelled the gateway checkout. Your order remains available in My Orders.'
+  :'Gateway response received. Payment verification may still be processing.';
+ modal('<h2>Payment update</h2><p>'+escapeHTML(provider)+' · '+escapeHTML(message)+'</p><p class="muted">A redirect alone is not proof of payment. A.R.T confirms payment only after server-side gateway validation.</p><button class="primary" onclick="customerOrders()">Check My Orders</button><button class="navbtn" onclick="closeModal()">Close</button>');
 }
 let productPage=0,productTotal=0,productQueryToken=0,productPageSize=12,availableCategories=[];
 async function loadProducts(){if(!db){products=demoProducts;productTotal=products.length;availableCategories=[...new Set(demoProducts.map(p=>p.category))]}else{const {data:cats,error:catError}=await db.from("categories").select("name").eq("is_active",true).order("sort_order",{ascending:true}).order("name",{ascending:true});if(catError)console.warn("A.R.T categories:",catError.message);availableCategories=(cats||[]).map(x=>x.name).filter(Boolean);if(user)await loadWishlistIds()}renderCategories();await renderProducts()}
