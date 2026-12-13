@@ -745,7 +745,7 @@ async function auth(mode){
  if(mode!=="signup"&&mode!=="signin"){msg.textContent="Choose sign in or create account.";return}
  if(bazarikaAuthRequestBusy)return;
  if(!db){msg.textContent="Account service is unavailable. Please refresh and try again.";return}
- if(!email||!/^(?:\\S+@\\S+\\.\\S+)$/.test(email)){msg.textContent="Please enter a valid email address.";return}
+ if(!email||!/^(?:\S+@\S+\.\S+)$/.test(email)){msg.textContent="Please enter a valid email address.";return}
  if(mode==="signup"&&name.length<2){const wrap=document.getElementById("signupNameWrap");if(wrap)wrap.style.display="block";msg.textContent="Please enter your full name.";return}
  if(mode==="signup"&&password.length<10){msg.textContent="For a new account, use a password with at least 10 characters.";return}
  if(mode==="signin"&&password.length<8){msg.textContent="Enter your password (at least 8 characters).";return}
