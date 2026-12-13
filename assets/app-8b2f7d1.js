@@ -392,6 +392,7 @@ function notificationTypeLabel(type){
   order_status:"Order status",
   payout:"Payout update",
   seller_application:"Seller application",
+  seller_kyc:"Identity verification",
   payout_review:"Payout review"
  };
  return labels[type]||"Bazarika update";
