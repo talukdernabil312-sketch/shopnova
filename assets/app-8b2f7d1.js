@@ -38,8 +38,12 @@ function init(){
     handleBazarikaPaymentReturn();
    }).catch(error=>{console.error("Bazarika auth startup:",error);applyBazarikaAuthAssurance(null)});
    db.auth.onAuthStateChange((event,s)=>{
+    if(event==='PASSWORD_RECOVERY'){
+     bazarikaPendingPasswordRecovery=true;
+     applyBazarikaAuthAssurance(s||null);
+     return;
+    }
     applyBazarikaAuthAssurance(s||null);
-    if(event==='PASSWORD_RECOVERY'&&!bazarikaRecoveryUpdateInProgress)openPasswordUpdate();
    });
   }catch(error){
    console.error("Bazarika auth initialization:",error);
@@ -305,6 +309,7 @@ async function sendPasswordRecovery(){
  }
 }
 let bazarikaRecoveryUpdateInProgress=false;
+let bazarikaPendingPasswordRecovery=false;
 function openPasswordUpdate(){
  bazarikaRecoveryUpdateInProgress=true;
  modal('<h2>Create a new password</h2><p class="muted">Use a password you do not use on other websites.</p><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" id="recoveryPasswordSaveBtn" onclick="saveRecoveredPassword()">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
@@ -739,6 +744,7 @@ function applyBazarikaAuthAssurance(session){
    if(previousUserId&&previousUserId!==session.user.id){cart=[];localStorage.setItem("bazarika_cart_guest","[]");updateCart();}
    pendingBazarikaMfaUser=null;user=session.user;
    refreshAccount();refreshNotificationCount();bindNotificationRealtime();loadWishlistIds();recordBazarikaDeviceSession();
+   if(bazarikaPendingPasswordRecovery){bazarikaPendingPasswordRecovery=false;openPasswordUpdate();}
    loadBazarikaCartFromDatabase().catch(error=>console.warn("A.R.T saved cart could not be restored:",error?.message||error));
   }catch(_){
    if(version!==bazarikaAuthAssuranceVersion)return;
@@ -788,6 +794,7 @@ async function verifyBazarikaLoginMfa(factorId){
    return;
   }
   user=pendingBazarikaMfaUser;pendingBazarikaMfaUser=null;refreshAccount();closeModal();
+  if(bazarikaPendingPasswordRecovery){bazarikaPendingPasswordRecovery=false;openPasswordUpdate();}
  }catch(_){msg.textContent="Verification is temporarily unavailable. Please try again."}
  finally{bazarikaMfaLoginBusy=false;if(btn&&bazarikaMfaLoginAttempts<5)btn.disabled=false}
 }
