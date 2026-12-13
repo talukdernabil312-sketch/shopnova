@@ -26,7 +26,25 @@ grant select (user_id, store_name, description, status)
 
 drop policy if exists "ShopNova public approved seller storefront"
   on public.shopnova_sellers;
-create policy "A.R.T approved seller storefront read"
+drop policy if exists "A.R.T approved seller storefront read"
+  on public.shopnova_sellers;
+drop policy if exists "A.R.T seller profile owner read or verified Owner"
+  on public.shopnova_sellers;
+
+create policy "A.R.T public approved seller storefront read"
   on public.shopnova_sellers
-  for select to anon, authenticated
+  for select to anon
   using (status = 'approved');
+
+create policy "A.R.T approved or own seller profile read"
+  on public.shopnova_sellers
+  for select to authenticated
+  using (
+    status = 'approved'
+    or user_id = (select auth.uid())
+    or (
+      (select auth.uid()) is not null
+      and (select private.bazarika_is_owner())
+      and (select private.bazarika_mfa_aal2_when_enrolled())
+    )
+  );
