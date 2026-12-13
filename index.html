@@ -606,7 +606,7 @@ async function fetchProductPage(append=false){
  const token=++productQueryToken,f=getProductFilters(),page=append?productPage+1:0;
  let query=db.from("products").select("id,name,description,price,compare_at_price,sku,stock_quantity,image_url,gallery_images,category_id,seller_id,is_featured,brand,model,condition,warranty,origin_country,specifications,return_policy,shipping_info,categories!inner(name)",{count:"exact"}).eq("is_active",true);
  if(activeCategory!=="All")query=query.eq("categories.name",activeCategory);
- if(f.q){const term=f.q.replace(/[%,()_*|]/g," ").trim().slice(0,80);if(term)query=query.or(["name","brand","model","description","sku"].map(col=>col+".ilike.%"+term+"%").join(","))}
+ if(f.q){const term=f.q.replace(/[^\p{L}\p{N}\s-]/gu," ").replace(/\s+/g," ").trim().slice(0,80);if(term)query=query.or(["name","brand","model","description","sku"].map(col=>col+".ilike.%"+term+"%").join(","))}
  if(f.minRaw!==""&&Number.isFinite(f.min)&&f.min>=0)query=query.gte("price",f.min);
  if(f.maxRaw!==""&&Number.isFinite(f.max)&&f.max>=0)query=query.lte("price",f.max);
  if(f.stockFilter==="in")query=query.gt("stock_quantity",0);
