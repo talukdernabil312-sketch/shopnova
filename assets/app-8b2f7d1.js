@@ -713,6 +713,7 @@ function applyBazarikaAuthAssurance(session){
  const version=++bazarikaAuthAssuranceVersion;
  const previousUserId=user?.id||null;
  if(!session?.user){
+  bazarikaMfaLoginAttempts=0;
   if(previousUserId){cart=[];localStorage.setItem("bazarika_cart_guest","[]");updateCart();}
   pendingBazarikaMfaUser=null;user=null;
   refreshAccount();refreshNotificationCount();bindNotificationRealtime();
@@ -732,7 +733,6 @@ function applyBazarikaAuthAssurance(session){
     const verified=(factors?.totp||[]).filter(x=>x.status==="verified");
     if(!verified.length)throw new Error("Authenticator verification is required");
     const options=verified.map((factor,index)=>'<option value="'+factor.id+'">'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</option>').join("");
-    bazarikaMfaLoginAttempts=0;
     modal('<h2>Two-step verification</h2><p class="muted">Verify your authenticator before accessing your account. You may choose your backup authenticator.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
     return;
    }
