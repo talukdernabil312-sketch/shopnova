@@ -2380,9 +2380,10 @@ async function sellerSaveProduct(){
  const description=val("spDesc"),brand=val("spBrand")||null,model=val("spModel")||null,sku=val("spSku")||null,condition=val("spCondition")||"new",warranty=val("spWarranty")||null,origin_country=val("spOrigin")||null,return_policy=val("spReturn")||null,shipping_info=val("spShipping")||null;
  const specifications={};
  val("spSpecs").split("\n").forEach(line=>{const i=line.indexOf(":");if(i>0){const k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)specifications[k]=v;}});
- if(!name||name.length<3||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){alert("Enter a product name (at least 3 characters), category, valid price, stock and a useful description (at least 20 characters).");return}
- if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){alert("Previous price must be greater than current price.");return}
- if(Object.keys(specifications).length>30){alert("Add no more than 30 specification rows.");return}
+ const resetSubmit=()=>{bazarikaSellerProductSubmitInFlight=false;if(submitButton){submitButton.disabled=false;submitButton.textContent="Submit for review";}};
+ if(!name||name.length<3||!category_id||!Number.isFinite(price)||price<=0||!Number.isInteger(stock_quantity)||stock_quantity<0||stock_quantity>1000000||description.length<20){resetSubmit();alert("Enter a product name (at least 3 characters), category, valid price, stock and a useful description (at least 20 characters).");return}
+ if(compare_at_price!==null&&(!Number.isFinite(compare_at_price)||compare_at_price<=price)){resetSubmit();alert("Previous price must be greater than current price.");return}
+ if(Object.keys(specifications).length>30){resetSubmit();alert("Add no more than 30 specification rows.");return}
  let productSaved=false,uploadedGallery=[];
  try{
   uploadedGallery=await uploadBazarikaProductImages("spImageFile");
