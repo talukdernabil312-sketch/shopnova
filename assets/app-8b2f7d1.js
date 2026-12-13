@@ -2429,3 +2429,64 @@ function setBazarikaLanguage(lang){try{localStorage.setItem(BAZARIKA_LANG_KEY,la
 
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(error=>console.warn("Bazarika offline support:",error)));}
 init();
+
+/* A.R.T Smart Assistant — guided support widget (FAQ + secure human handoff). */
+(function initArtSmartAssistant(){
+ if(document.getElementById("artSmartAssistant"))return;
+ const style=document.createElement("style");
+ style.textContent=`
+ #artSmartAssistant{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9998;font-family:inherit}
+ #artBotToggle{width:58px;height:58px;border:0;border-radius:50%;background:linear-gradient(145deg,#182b55,#3567bd);color:#fff;box-shadow:0 10px 30px #142b5540;display:grid;place-items:center;font-size:25px;cursor:pointer}
+ #artBotPanel{display:none;position:absolute;right:0;bottom:70px;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 115px));background:var(--card,#fff);color:var(--text,#172033);border:1px solid var(--border,#dce2eb);border-radius:20px;box-shadow:0 18px 60px #07152b38;overflow:hidden;flex-direction:column}
+ #artBotPanel.open{display:flex}
+ #artBotHead{padding:15px 16px;background:linear-gradient(120deg,#17294f,#3567bd);color:white;display:flex;align-items:center;gap:10px}
+ #artBotAvatar{width:38px;height:38px;border-radius:13px;background:#ffffff24;display:grid;place-items:center;font-size:21px}
+ #artBotHead small{display:block;opacity:.8;font-size:11px;margin-top:2px}
+ #artBotClose{margin-left:auto;border:0;background:#ffffff20;color:white;border-radius:10px;padding:7px 10px;cursor:pointer}
+ #artBotMessages{padding:14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px;background:var(--bg,#f6f8fc)}
+ .art-bot-msg{max-width:88%;padding:11px 13px;border-radius:15px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+ .art-bot-msg.bot{background:var(--card,#fff);border:1px solid var(--border,#e0e5ed);border-top-left-radius:5px;align-self:flex-start}
+ .art-bot-msg.user{background:#2856a5;color:white;border-top-right-radius:5px;align-self:flex-end}
+ #artBotQuick{display:flex;flex-wrap:wrap;gap:7px;padding:0 13px 10px;background:var(--bg,#f6f8fc)}
+ #artBotQuick button{border:1px solid var(--border,#dce2eb);background:var(--card,#fff);border-radius:20px;padding:7px 10px;font-size:11px;cursor:pointer;color:inherit}
+ #artBotForm{display:flex;gap:8px;padding:11px 12px;border-top:1px solid var(--border,#e0e5ed);background:var(--card,#fff)}
+ #artBotInput{min-width:0;flex:1;border:1px solid var(--border,#dce2eb);border-radius:12px;padding:11px;font:inherit;font-size:14px}
+ #artBotSend{border:0;border-radius:12px;background:#2856a5;color:white;padding:0 15px;font-weight:700}
+ @media(max-width:480px){#artSmartAssistant{right:13px;bottom:calc(13px + env(safe-area-inset-bottom))}#artBotPanel{right:-5px;width:calc(100vw - 26px);height:min(590px,calc(100dvh - 100px))}}
+ `;
+ document.head.appendChild(style);
+ const root=document.createElement("div");root.id="artSmartAssistant";
+ root.innerHTML='<section id="artBotPanel" aria-label="A.R.T Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T Smart Assistant</b><small><span style="color:#8ff0c2">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T Smart Assistant" title="A.R.T Smart Assistant">✦</button>';
+ document.body.appendChild(root);
+ const panel=root.querySelector("#artBotPanel"),messages=root.querySelector("#artBotMessages"),input=root.querySelector("#artBotInput");
+ function add(text,who){const bubble=document.createElement("div");bubble.className="art-bot-msg "+who;bubble.textContent=text;messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight}
+ function open(){panel.classList.add("open");root.querySelector("#artBotToggle").setAttribute("aria-expanded","true");if(!messages.childElementCount)add("Hi! I’m A.R.T’s virtual assistant. I can guide you with orders, payments, refunds, seller registration and account safety. What would you like help with?","bot");input.focus()}
+ function answer(key){
+  const answers={
+   order:"For order updates, sign in and open My Orders. You can review order status and available actions there. If an order looks incorrect, contact support with its order reference.",
+   payment:"Online payments are processed through the available payment provider. If payment fails, check My Orders and use Retry Payment when available. Do not share OTP, PIN or card details with anyone.",
+   refund:"Refund and return requests are reviewed by the A.R.T team. Open My Orders, choose the eligible order and submit a return request. Refunds are not automatic; keep your ticket reference.",
+   seller:"To sell on A.R.T, create an account, open Seller registration and submit your identity/business details. Seller KYC and products are reviewed before selling/listing is enabled.",
+   account:"Use your registered email/phone to sign in. Never share your password or OTP. If you suspect account access by someone else, change your password and contact support.",
+   human:"I can hand you over to our support ticket system. Sign in first, then choose Create support ticket so the team can reply securely."
+  };
+  return answers[key]||"I can help with order tracking, payment issues, returns/refunds, seller onboarding and account safety. Choose a topic below or describe the issue in a few words.";
+ }
+ function route(text){
+  const q=text.toLowerCase();
+  if(/human|agent|person|support|ticket|কর্মী|মানুষ|সাপোর্ট/.test(q))return "human";
+  if(/refund|return|ফেরত|রিফান্ড/.test(q))return "refund";
+  if(/pay|payment|card|ssl|moneybag|পেমেন্ট|টাকা/.test(q))return "payment";
+  if(/seller|sell|shop|kyc|nid|বিক্রি|বিক্রেতা/.test(q))return "seller";
+  if(/order|delivery|track|অর্ডার|ডেলিভারি/.test(q))return "order";
+  if(/account|login|password|otp|নিরাপত্তা|লগইন/.test(q))return "account";
+  return "general";
+ }
+ function handoff(){add("Opening secure A.R.T support…","bot");if(typeof user!=="undefined"&&user&&typeof openSupport==="function"){openSupport();}else if(typeof openAuth==="function"){openAuth();add("Please sign in to create and track a private support ticket.","bot");}else add("Please sign in and open Customer support to create a private ticket.","bot");}
+ function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.onclick=handoff;messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}}
+ root.querySelector("#artBotToggle").addEventListener("click",open);
+ root.querySelector("#artBotClose").addEventListener("click",()=>panel.classList.remove("open"));
+ root.querySelector("#artBotForm").addEventListener("submit",e=>{e.preventDefault();send(input.value);input.value=""});
+ root.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.q;add(b.textContent,"user");add(answer(key),"bot");if(key==="human"){const c=document.createElement("button");c.type="button";c.textContent="Create support ticket →";c.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";c.onclick=handoff;messages.appendChild(c)}}));
+ window.artOpenSmartAssistant=open;
+})();
