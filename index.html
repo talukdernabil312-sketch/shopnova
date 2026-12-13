@@ -570,9 +570,11 @@ async function toggleWishlist(productId){
 }
 async function openWishlist(){
  if(!user){openAuth();return}
- await loadWishlistIds();
- const saved=products.filter(p=>wishlistIds.has(String(p.id)));
- modal('<h2>My Wishlist</h2><p class="muted">'+saved.length+' saved products</p>'+(saved.length?saved.map(p=>'<div class="cartline"><div><b>'+escapeHTML(p.name)+'</b><div>'+money(p.price)+'</div></div><div><button class="navbtn" onclick="toggleWishlist(\''+p.id+'\');openWishlist()">Remove</button> <button class="add" onclick="addCart(\''+p.id+'\')">Add to cart</button></div></div>').join(''):'<div class="empty">Your wishlist is empty. Save products you like while browsing.</div>'));
+ const {data,error}=await db.from("shopnova_wishlist").select("product_id,products!inner(id,name,price,stock_quantity,image_url,is_active)").eq("user_id",user.id).eq("products.is_active",true).order("created_at",{ascending:false});
+ if(error){alert("Wishlist could not be loaded. Please try again.");return}
+ const saved=(data||[]).map(row=>row.products).filter(Boolean);
+ saved.forEach(p=>{productDetailCache[String(p.id)]={...p,stock:p.stock_quantity};wishlistIds.add(String(p.id))});
+ modal('<h2>My Wishlist</h2><p class="muted">'+saved.length+' saved products</p>'+(saved.length?saved.map(p=>'<div class="cartline"><div><b>'+escapeHTML(p.name)+'</b><div>'+money(p.price)+'</div></div><div><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="toggleWishlist(this.dataset.product);openWishlist()">Remove</button> <button class="add" data-product="'+escapeHTML(p.id)+'" onclick="addCart(this.dataset.product)">Add to cart</button></div></div>').join(''):'<div class="empty">Your wishlist is empty. Save products you like while browsing.</div>'));
 }
 function clearShopFilters(){["searchInput","minPrice","maxPrice"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=""});["sortProducts","stockFilter","featureFilter"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==="sortProducts"?"newest":"all"});activeCategory="All";renderCategories();renderProducts()}
 function saveRecentlyViewed(){try{localStorage.setItem("bazarika_recently_viewed",JSON.stringify(recentlyViewedIds.slice(0,8)))}catch(e){}}
