@@ -1784,7 +1784,7 @@ async function verifyBazarikaOwnerMfaEnrollment(){
 }
 function openAdmin(){document.getElementById("adminPanel").classList.remove("hidden");document.getElementById("adminPanel").scrollIntoView({behavior:"smooth"});renderAdmin()}
 function closeAdmin(){document.getElementById("adminPanel").classList.add("hidden")}
-async function renderAdmin(){let el=document.getElementById("adminContent");if(!db||!user){el.innerHTML='<div class="notice">Owner dashboard: sign in with the A.R.T owner account.</div><button class="primary" onclick="openAuth()">Sign in</button>';return}if(user.app_metadata?.role!=="admin"){el.innerHTML='<div class="notice danger">Access denied. This account does not have the Bazarika admin role.</div>';return}let [{count:pc},{count:oc},{data:orders}]=await Promise.all([db.from("products").select("*",{count:"exact",head:true}),db.from("orders").select("*",{count:"exact",head:true}),db.from("orders").select("*").order("created_at",{ascending:false}).limit(20)]);el.innerHTML=`<div class="adminstats"><div class="stat"><span class="muted">Products</span><b>${pc||0}</b></div><div class="stat"><span class="muted">Orders</span><b>${oc||0}</b></div><div class="stat"><span class="muted">Latest orders</span><b>${orders?.length||0}</b></div></div><div class="notice" style="margin-bottom:12px"><b>Owner security:</b> <button class="navbtn" onclick="openBazarikaOwnerMfa()">Manage two-step verification (MFA)</button></div><div class="tabbar"><button class="active" onclick="adminTab('orders')">Orders</button><button onclick="adminTab('products')">Products</button><button onclick="adminTab('sellers')">Seller management</button><button onclick="adminTab('customers')">Customers</button><button onclick="adminTab('payouts')">Payout requests</button><button onclick="adminTab('finance')">Finance & Commission</button><button onclick="adminTab('returns')">Return requests</button><button onclick="adminTab('support')">Support tickets</button><button onclick="adminTab('reviews')">Product reviews</button><button onclick="adminTab('reports')">Product reports</button><button onclick="adminTab('coupons')">Coupons & Discounts</button><button onclick="adminTab('shipping')">Shipping & Delivery</button><button onclick="adminTab('tracking')">Courier Tracking</button><button onclick="adminTab('deliveryProofs')">Delivery Proof Review</button><button onclick="adminTab('customerDisputes')">Customer Delivery Disputes</button><button onclick="adminTab('audit')">Staff Audit Log</button><button onclick="adminTab('security')">Security & Fraud</button><button onclick="adminTab('deletions')">Account deletion requests</button></div><div id="adminTabBody"></div>`;adminTab("orders",orders||[])}
+async function renderAdmin(){let el=document.getElementById("adminContent");if(!db||!user){el.innerHTML='<div class="notice">Owner dashboard: sign in with the A.R.T owner account.</div><button class="primary" onclick="openAuth()">Sign in</button>';return}if(user.app_metadata?.role!=="admin"){el.innerHTML='<div class="notice danger">Access denied. This account does not have the Bazarika admin role.</div>';return}let [{count:pc},{count:oc},{data:orders}]=await Promise.all([db.from("products").select("*",{count:"exact",head:true}),db.from("orders").select("*",{count:"exact",head:true}),db.from("orders").select("*").order("created_at",{ascending:false}).limit(20)]);el.innerHTML=`<div class="adminstats"><div class="stat"><span class="muted">Products</span><b>${pc||0}</b></div><div class="stat"><span class="muted">Orders</span><b>${oc||0}</b></div><div class="stat"><span class="muted">Latest orders</span><b>${orders?.length||0}</b></div></div><div class="notice" style="margin-bottom:12px"><b>Owner security:</b> <button class="navbtn" onclick="openBazarikaOwnerMfa()">Manage two-step verification (MFA)</button></div><div class="tabbar"><button class="active" onclick="adminTab('orders')">Orders</button><button onclick="adminTab('products')">Products</button><button onclick="adminTab('sellers')">Seller management</button><button onclick="adminTab('customers')">Customers</button><button onclick="adminTab('payouts')">Payout requests</button><button onclick="adminTab('finance')">Finance & Commission</button><button onclick="adminTab('returns')">Return requests</button><button onclick="adminTab('support')">Support tickets</button><button onclick="adminTab('reviews')">Product reviews</button><button onclick="adminTab('reports')">Product reports</button><button onclick="adminTab('coupons')">Coupons & Discounts</button><button onclick="adminTab('shipping')">Shipping & Delivery</button><button onclick="adminTab('tracking')">Courier Tracking</button><button onclick="adminTab('deliveryProofs')">Delivery Proof Review</button><button onclick="adminTab('customerDisputes')">Customer Delivery Disputes</button><button onclick="adminTab('staff')">Staff & Roles</button><button onclick="adminTab('audit')">Staff Audit Log</button><button onclick="adminTab('security')">Security & Fraud</button><button onclick="adminTab('deletions')">Account deletion requests</button></div><div id="adminTabBody"></div>`;adminTab("orders",orders||[])}
 async function loadFraudInvestigationCases(){
  const host=document.getElementById('fraudInvestigationCases');if(!host||!db)return;
  host.textContent='Loading owner investigation cases…';
@@ -1812,8 +1812,50 @@ async function viewFraudCaseAudit(caseId){
  const rows=Array.isArray(data)?data:[];
  host.innerHTML=rows.length?'<b>Decision history</b>'+rows.map(a=>'<div class="notice">'+escapeHTML(a.action)+' · '+(a.created_at?new Date(a.created_at).toLocaleString():'')+'<br>Actor: '+escapeHTML(a.actor_user_id)+'<br>Reason: '+escapeHTML(a.reason)+'<br>State: '+escapeHTML(JSON.stringify(a.after_state||{}))+'</div>').join(''):'No audit events recorded yet.';
 }
+async function renderOwnerStaffManagement(){
+ const body=document.getElementById('adminTabBody');
+ body.innerHTML='<h3>Staff & Role Management</h3><p class="muted">Search an existing registered account by email, assign one least-privilege role, or revoke access. Staff cannot approve payouts, identity checks or other Owner-only critical actions. Every assignment and revocation is audited. Verified MFA/AAL2 is required by the server.</p><div class="panel"><label for="staffLookupEmail">Registered staff email</label><input id="staffLookupEmail" type="email" maxlength="320" placeholder="staff@example.com"><label for="staffAssignReason">Reason for access</label><input id="staffAssignReason" maxlength="500" placeholder="Why this person needs staff access"><button class="primary" onclick="lookupOwnerStaffAccount()">Find account</button><div id="staffLookupResult" aria-live="polite"></div></div><h4>Current staff access</h4><button class="navbtn" onclick="renderOwnerStaffManagement()">Refresh staff list</button><div id="ownerStaffList">Loading staff…</div>';
+ const host=document.getElementById('ownerStaffList');
+ const {data,error}=await db.rpc('bazarika_owner_list_staff');
+ if(!host)return;
+ if(error){host.innerHTML='<div class="notice danger">Staff list blocked. Complete Owner MFA/AAL2 and try again.</div>';return}
+ const rows=Array.isArray(data)?data:[];
+ host.innerHTML=rows.length?rows.map(s=>'<div class="panel"><b>'+escapeHTML(s.full_name||s.email||'Staff account')+'</b><div class="muted">'+escapeHTML(s.email||'')+' · '+escapeHTML(s.role_key||'')+' · '+(s.is_active?'Active':'Inactive')+'</div><div class="muted">Assigned: '+(s.assigned_at?new Date(s.assigned_at).toLocaleString():'—')+'</div>'+(s.is_active?'<button class="navbtn" onclick="revokeOwnerStaffAccess(\''+escapeHTML(s.user_id)+'\')">Revoke access</button>':'')+'</div>').join(''):'<div class="empty">No staff members assigned yet.</div>';
+}
+async function lookupOwnerStaffAccount(){
+ const email=(document.getElementById('staffLookupEmail')?.value||'').trim();
+ const host=document.getElementById('staffLookupResult');
+ if(!host)return;
+ if(!email){host.textContent='Enter the registered email first.';return}
+ host.textContent='Searching registered account…';
+ const {data,error}=await db.rpc('bazarika_owner_find_staff_account',{p_email:email});
+ if(error){host.innerHTML='<div class="notice danger">Account lookup blocked. Owner MFA/AAL2 is required.</div>';return}
+ if(!data||!data.found){host.innerHTML='<div class="notice">No account found. The person must register an A.R.T account before staff access can be assigned.</div>';return}
+ const roles=[['customer_support','Customer Support'],['finance_manager','Finance Manager'],['marketplace_admin','Marketplace Admin'],['moderator','Moderator'],['operations_manager','Operations Manager'],['product_moderator','Product Moderator'],['seller_manager','Seller Manager'],['support_staff','Support Staff']];
+ host.innerHTML='<div class="notice">Found: <b>'+escapeHTML(data.full_name||data.email)+'</b> · '+escapeHTML(data.email)+'</div><label for="staffRoleChoice">Assign role</label><select id="staffRoleChoice">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join('')+'</select><button class="primary" onclick="assignOwnerStaffRole(\''+escapeHTML(data.user_id)+'\')">Assign role</button>';
+}
+async function assignOwnerStaffRole(userId){
+ const role=document.getElementById('staffRoleChoice')?.value;
+ const reason=(document.getElementById('staffAssignReason')?.value||'').trim();
+ if(!role||reason.length<5){alert('Select a role and provide a reason of at least 5 characters.');return}
+ if(!confirm('Assign '+role.replaceAll('_',' ')+' to this account?'))return;
+ const {error}=await db.rpc('bazarika_owner_assign_staff',{p_user_id:userId,p_role_key:role,p_reason:reason});
+ if(error){alert('Staff assignment blocked: '+error.message);return}
+ toast('Staff role assigned and audited.');
+ await renderOwnerStaffManagement();
+}
+async function revokeOwnerStaffAccess(userId){
+ const reason=prompt('Reason for revoking staff access:');
+ if(!reason||reason.trim().length<5)return;
+ if(!confirm('Revoke this staff account access immediately?'))return;
+ const {error}=await db.rpc('bazarika_owner_revoke_staff',{p_user_id:userId,p_reason:reason.trim()});
+ if(error){alert('Staff revocation blocked: '+error.message);return}
+ toast('Staff access revoked.');
+ await renderOwnerStaffManagement();
+}
 async function adminTab(which,existing){
  let body=document.getElementById('adminTabBody');
+ if(which==='staff'){await renderOwnerStaffManagement();return;}
  if(which==='audit'){
   body.innerHTML='<h3>Owner & Staff Activity Audit Log</h3><p class="muted">Owner-only activity history covering account creation, successful sign-ins, email/phone verification changes, staff access, product moderation, support, payout, return/refund, delivery-proof, seller KYC and account-deletion reviews. Sensitive message contents, customer contact details, IP addresses, payout credentials and identity documents are not displayed.</p><button class="navbtn" onclick="adminTab(\'audit\')">Refresh log</button><div id="staffAuditRows">Loading audit records…</div>';
   const host=document.getElementById('staffAuditRows');
