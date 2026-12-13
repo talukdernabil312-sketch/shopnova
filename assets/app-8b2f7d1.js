@@ -872,7 +872,7 @@ async function saveBazarikaPasswordChange(){
  try{
   if(!await ensureBazarikaStepUp("changing your password")){msg.textContent="Additional authenticator verification is required before changing your password.";return}
   msg.textContent="Verifying your current password and updating…";
-  const result=await db.auth.updateUser({password:next,current_password:current});
+  const result=await db.auth.updateUser({password:next,currentPassword:current});
   if(result.error){msg.textContent="Password change failed. Please try again.";return}
   msg.textContent="Password changed. For extra safety, log out other devices if you do not recognize a session.";
   toast("Password updated");
