@@ -530,8 +530,9 @@ function bazarikaSessionKey(){
 async function recordBazarikaDeviceSession(){
  if(!user||!db)return;
  try{
-  await db.rpc("bazarika_record_device_session",{p_session_key:bazarikaSessionKey(),p_user_agent:navigator.userAgent||"",p_platform:navigator.platform||"",p_language:navigator.language||"",p_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"",p_screen_class:Math.max(screen.width,screen.height)<600?"mobile":Math.max(screen.width,screen.height)<1100?"tablet":"desktop"});
- }catch(e){console.warn("Device session record unavailable",e)}
+  const {error}=await db.rpc("bazarika_record_device_session",{p_session_key:bazarikaSessionKey(),p_user_agent:navigator.userAgent||"",p_platform:navigator.platform||"",p_language:navigator.language||"",p_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"",p_screen_class:Math.max(screen.width,screen.height)<600?"mobile":Math.max(screen.width,screen.height)<1100?"tablet":"desktop"});
+  if(error)throw error;
+ }catch(e){console.warn("Device session record unavailable:",e?.message||e)}
 }
 async function loadMyDevices(){
  const host=document.getElementById("myDevices");if(!host||!user||!db)return;
