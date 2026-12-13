@@ -272,7 +272,7 @@ function openAuth(){
 async function resendSignupVerification(){
  const email=(document.getElementById("authEmail")?.value||"").trim().toLowerCase();
  const msg=document.getElementById("authMsg"),button=document.getElementById("signupResendBtn");
- if(!db||!email||!/^(?:\\S+@\\S+\\.\\S+)$/.test(email)){if(msg)msg.textContent="Enter the same valid email address used for registration.";return}
+ if(!db||!email||!email.includes("@")||!email.includes(".")){if(msg)msg.textContent="Enter the same valid email address used for registration.";return}
  if(button?.disabled)return;
  if(button)button.disabled=true;
  if(msg)msg.textContent="If this address can receive a verification link, a new email has been requested. Check your inbox and spam folder.";
