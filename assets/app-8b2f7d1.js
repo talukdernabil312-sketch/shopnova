@@ -1785,7 +1785,7 @@ async function reviewSupportTicket(id,status){
  toast(status==='answered'?"Customer reply sent":("Support ticket "+status.replaceAll('_',' ')));
  await adminTab("support");
 }
-async async function openProductReviews(productId){
+async function openProductReviews(productId){
  const {data,error}=await db.from("shopnova_product_reviews").select("rating,review_text,created_at,admin_reply").eq("product_id",productId).eq("status","published").order("created_at",{ascending:false}).limit(30);
  if(error){alert("Reviews could not be loaded: "+error.message);return}
  const avg=data?.length?(data.reduce((n,r)=>n+Number(r.rating),0)/data.length).toFixed(1):"—";
@@ -2452,25 +2452,42 @@ init();
  #artBotForm{display:flex;gap:8px;padding:11px 12px;border-top:1px solid var(--border,#e0e5ed);background:var(--card,#fff)}
  #artBotInput{min-width:0;flex:1;border:1px solid var(--border,#dce2eb);border-radius:12px;padding:11px;font:inherit;font-size:14px}
  #artBotSend{border:0;border-radius:12px;background:#2856a5;color:white;padding:0 15px;font-weight:700}
+ #artBotTools{display:flex;gap:6px;padding:0 12px 8px;background:var(--bg,#f6f8fc)}
+ #artBotTools button{border:1px solid var(--border,#dce2eb);background:var(--card,#fff);border-radius:10px;padding:6px 9px;font-size:11px;color:inherit}
+ .art-bot-typing{display:flex;gap:4px;align-items:center}
+ .art-bot-typing i{width:6px;height:6px;border-radius:50%;background:#6d82a5;animation:artBotPulse 1s infinite ease-in-out}
+ .art-bot-typing i:nth-child(2){animation-delay:.15s}.art-bot-typing i:nth-child(3){animation-delay:.3s}
+ @keyframes artBotPulse{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+ @media(prefers-reduced-motion:reduce){.art-bot-typing i{animation:none}}
  @media(max-width:480px){#artSmartAssistant{right:13px;bottom:calc(13px + env(safe-area-inset-bottom))}#artBotPanel{right:-5px;width:calc(100vw - 26px);height:min(590px,calc(100dvh - 100px))}}
  `;
  document.head.appendChild(style);
  const root=document.createElement("div");root.id="artSmartAssistant";
- root.innerHTML='<section id="artBotPanel" aria-label="A.R.T Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T Smart Assistant</b><small><span style="color:#8ff0c2">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T Smart Assistant" title="A.R.T Smart Assistant">✦</button>';
+ root.innerHTML='<section id="artBotPanel" aria-label="A.R.T Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T Smart Assistant</b><small><span style="color:#8ff0c2">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><div id="artBotTools"><button type="button" id="artBotVoice" aria-label="Voice input">🎙 Voice</button><button type="button" id="artBotSpeak" aria-pressed="false">🔊 Read replies: Off</button><button type="button" id="artBotLanguage">বাংলা / English</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T Smart Assistant" title="A.R.T Smart Assistant">✦</button>';
  document.body.appendChild(root);
  const panel=root.querySelector("#artBotPanel"),messages=root.querySelector("#artBotMessages"),input=root.querySelector("#artBotInput");
- function add(text,who){const bubble=document.createElement("div");bubble.className="art-bot-msg "+who;bubble.textContent=text;messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight}
+ let speakReplies=false,banglaMode=false;
+ function add(text,who){const bubble=document.createElement("div");bubble.className="art-bot-msg "+who;bubble.textContent=text;messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight;if(who==="bot"&&speakReplies&&"speechSynthesis"in window){const utterance=new SpeechSynthesisUtterance(text);utterance.lang=/[\\u0980-\\u09FF]/.test(text)?"bn-BD":"en-US";window.speechSynthesis.cancel();window.speechSynthesis.speak(utterance)}}
+ function typing(){const bubble=document.createElement("div");bubble.className="art-bot-msg bot art-bot-typing";bubble.innerHTML="<i></i><i></i><i></i>";messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight;return bubble}
  function open(){panel.classList.add("open");root.querySelector("#artBotToggle").setAttribute("aria-expanded","true");if(!messages.childElementCount)add("Hi! I’m A.R.T’s virtual assistant. I can guide you with orders, payments, refunds, seller registration and account safety. What would you like help with?","bot");input.focus()}
  function answer(key){
-  const answers={
-   order:"For order updates, sign in and open My Orders. You can review order status and available actions there. If an order looks incorrect, contact support with its order reference.",
-   payment:"Online payments are processed through the available payment provider. If payment fails, check My Orders and use Retry Payment when available. Do not share OTP, PIN or card details with anyone.",
-   refund:"Refund and return requests are reviewed by the A.R.T team. Open My Orders, choose the eligible order and submit a return request. Refunds are not automatic; keep your ticket reference.",
-   seller:"To sell on A.R.T, create an account, open Seller registration and submit your identity/business details. Seller KYC and products are reviewed before selling/listing is enabled.",
-   account:"Use your registered email/phone to sign in. Never share your password or OTP. If you suspect account access by someone else, change your password and contact support.",
-   human:"I can hand you over to our support ticket system. Sign in first, then choose Create support ticket so the team can reply securely."
+  const en={
+   order:"For order updates, sign in and open My Orders. Review the order status there. If something looks wrong, contact support with your order reference.",
+   payment:"If a payment fails, open My Orders and use Retry Payment when available. Never share your OTP, PIN or full card details with anyone.",
+   refund:"Open My Orders and submit a return/refund request for an eligible order. The A.R.T team reviews requests; refunds are not automatic.",
+   seller:"Create an account, open Seller registration and submit your identity details. KYC and products are reviewed before selling is enabled.",
+   account:"Sign in with your registered email/phone. Never share your password or OTP. If you suspect account misuse, change your password and contact support.",
+   human:"I can open A.R.T’s secure support ticket form. Sign in first so your private conversation is linked to your account."
   };
-  return answers[key]||"I can help with order tracking, payment issues, returns/refunds, seller onboarding and account safety. Choose a topic below or describe the issue in a few words.";
+  const bn={
+   order:"অর্ডারের আপডেট দেখতে Sign in করে My Orders খুলুন। কোনো সমস্যা হলে Order Reference দিয়ে Support-এ জানান।",
+   payment:"পেমেন্ট ব্যর্থ হলে My Orders থেকে Retry Payment ব্যবহার করুন। OTP, PIN বা কার্ডের সম্পূর্ণ তথ্য কাউকে দেবেন না।",
+   refund:"My Orders থেকে যোগ্য অর্ডারের Return/Refund request জমা দিন। A.R.T টিম যাচাই করে সিদ্ধান্ত জানাবে; রিফান্ড স্বয়ংক্রিয় নয়।",
+   seller:"বিক্রেতা হতে Account তৈরি করে Seller Registration থেকে পরিচয় ও প্রয়োজনীয় তথ্য জমা দিন। KYC এবং পণ্য যাচাইয়ের পর বিক্রি চালু হবে।",
+   account:"নিবন্ধিত Email/Phone দিয়ে Sign in করুন। Password বা OTP কাউকে দেবেন না। সন্দেহজনক প্রবেশ দেখলে Password পরিবর্তন করে Support-এ জানান।",
+   human:"আমি A.R.T-এর নিরাপদ Support Ticket ফর্ম খুলে দিতে পারি। ব্যক্তিগতভাবে যোগাযোগ করতে আগে Sign in করুন।"
+  };
+  return (banglaMode?bn:en)[key]||(banglaMode?"আমি অর্ডার, পেমেন্ট, রিফান্ড, বিক্রেতা নিবন্ধন ও অ্যাকাউন্ট নিরাপত্তায় সাহায্য করতে পারি। নিচের বিষয় বেছে নিন।":"I can help with orders, payments, refunds, seller onboarding and account safety. Choose a topic below.");
  }
  function route(text){
   const q=text.toLowerCase();
@@ -2483,7 +2500,10 @@ init();
   return "general";
  }
  function handoff(){add("Opening secure A.R.T support…","bot");if(typeof user!=="undefined"&&user&&typeof openSupport==="function"){openSupport();}else if(typeof openAuth==="function"){openAuth();add("Please sign in to create and track a private support ticket.","bot");}else add("Please sign in and open Customer support to create a private ticket.","bot");}
- function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.onclick=handoff;messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}}
+ function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);const wait=typing();window.setTimeout(()=>{wait.remove();add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.onclick=handoff;messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}},360)}
+ root.querySelector("#artBotVoice").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add("Voice input is not supported in this browser. You can type your message instead.","bot");return}const rec=new SR();rec.lang=banglaMode?"bn-BD":"en-US";rec.interimResults=false;rec.onresult=e=>{input.value=e.results[0][0].transcript;input.focus()};rec.onerror=()=>add("Voice input could not start. Please type your message.","bot");rec.start()});
+ root.querySelector("#artBotSpeak").addEventListener("click",e=>{speakReplies=!speakReplies;e.currentTarget.textContent=speakReplies?"🔊 Read replies: On":"🔊 Read replies: Off";e.currentTarget.setAttribute("aria-pressed",String(speakReplies));if(!speakReplies&&"speechSynthesis"in window)window.speechSynthesis.cancel()});
+ root.querySelector("#artBotLanguage").addEventListener("click",()=>{banglaMode=!banglaMode;add(banglaMode?"বাংলা সহায়তা চালু হয়েছে। কী বিষয়ে সাহায্য লাগবে?":"English help is now active. How can I help?","bot")});
  root.querySelector("#artBotToggle").addEventListener("click",open);
  root.querySelector("#artBotClose").addEventListener("click",()=>panel.classList.remove("open"));
  root.querySelector("#artBotForm").addEventListener("submit",e=>{e.preventDefault();send(input.value);input.value=""});
