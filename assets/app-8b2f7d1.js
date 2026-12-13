@@ -266,7 +266,19 @@ function openAuth(){
  <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="Enter your password (new accounts: 10+ characters)"></div>
  <div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div>
  <button class="navbtn" style="margin-top:10px" onclick="openPasswordRecovery()">Forgot password?</button>
+ <button class="navbtn" id="signupResendBtn" style="display:none;margin-top:8px" onclick="resendSignupVerification()">Resend verification email</button>
  <div id="authMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>`);
+}
+async function resendSignupVerification(){
+ const email=(document.getElementById("authEmail")?.value||"").trim().toLowerCase();
+ const msg=document.getElementById("authMsg"),button=document.getElementById("signupResendBtn");
+ if(!db||!email||!/^(?:\\S+@\\S+\\.\\S+)$/.test(email)){if(msg)msg.textContent="Enter the same valid email address used for registration.";return}
+ if(button?.disabled)return;
+ if(button)button.disabled=true;
+ if(msg)msg.textContent="If this address can receive a verification link, a new email has been requested. Check your inbox and spam folder.";
+ try{await db.auth.resend({type:"signup",email});}
+ catch(_){/* Keep the response neutral to avoid exposing account existence. */}
+ finally{if(button)button.disabled=false}
 }
 async function openPasswordRecovery(){
  const email=document.getElementById('authEmail')?.value.trim()||'';
@@ -351,7 +363,8 @@ async function auth(mode){
    return;
   }
   if(mode==="signup"){
-   msg.textContent="Account created. Please check your email to verify your address before signing in.";
+   msg.textContent="Account created. Please check your email and spam folder to verify your address before signing in.";
+   const resendButton=document.getElementById("signupResendBtn");if(resendButton)resendButton.style.display="inline-flex";
   }else{
    msg.textContent="Checking your account security requirements…";
   }
