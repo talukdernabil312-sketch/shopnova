@@ -59,3 +59,6 @@ after update of status on public.shopnova_sellers
 for each row
 when (old.status is distinct from new.status)
 execute function private.bazarika_audit_seller_status_change();
+
+create index if not exists bazarika_seller_status_audit_actor_idx
+  on private.bazarika_seller_status_audit (actor_id);
