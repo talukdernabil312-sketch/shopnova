@@ -442,7 +442,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #products .filterreset{border-radius:10px}
 @media(max-width:640px){.search{width:100%;order:5}#products .resultline{font-size:11px}}
 
-\n/* A.R.T progressive product grid rendering */\n.product-pagination{display:flex;justify-content:center;align-items:center;min-height:54px;padding:12px 0 4px;color:#71809b;font-size:12px}\n.product-pagination button{min-height:42px;padding:10px 20px;border:1px solid #dce5f5;border-radius:11px;background:#f5f8ff;color:#2455b7;font-weight:800;cursor:pointer}\n.product-pagination button:hover{background:#edf2ff;border-color:#cbd9ff}\n@media(prefers-reduced-motion:reduce){.product-pagination button{transition:none}}\n</style>
+\n/* A.R.T mobile viewport, form zoom and touch-target hardening */
+@supports(height:100dvh){
+ #modalBack{max-height:100dvh}
+ #modalContent{max-height:min(92dvh,900px)}
+}
+@media(max-width:560px){
+ #modalBack{padding:6px;align-items:center}
+ #modalContent{width:100%;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);padding:15px;border-radius:16px;overscroll-behavior:contain}
+ #modalContent input:not([type=checkbox]),#modalContent select,#modalContent textarea{font-size:16px;min-height:46px}
+ #modalContent button{min-height:44px}
+ #modalContent .cartline-controls button{width:44px;height:44px;min-height:44px}
+ .shopfilters input,.shopfilters select{font-size:16px;min-height:44px}
+}
+/* A.R.T progressive product grid rendering */\n.product-pagination{display:flex;justify-content:center;align-items:center;min-height:54px;padding:12px 0 4px;color:#71809b;font-size:12px}\n.product-pagination button{min-height:42px;padding:10px 20px;border:1px solid #dce5f5;border-radius:11px;background:#f5f8ff;color:#2455b7;font-weight:800;cursor:pointer}\n.product-pagination button:hover{background:#edf2ff;border-color:#cbd9ff}\n@media(prefers-reduced-motion:reduce){.product-pagination button{transition:none}}\n</style>
 </head>
 <body>
 <div class="top">ALL RETAIL TOGETHER <span aria-hidden="true">✦</span> Buy Smart. Sell Easy. <span lang="bn">বাংলার বাজার, সবার বাজার।</span></div>
