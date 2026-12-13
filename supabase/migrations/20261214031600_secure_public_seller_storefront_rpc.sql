@@ -1,12 +1,11 @@
--- Keep seller storefront public without exposing private seller contact details.
--- The public RPC returns only the explicitly approved storefront fields and
--- executes with a fixed empty search_path. Direct table reads stay private.
+-- Public storefront access is column-limited and RLS-filtered.
+-- Seller phone/contact fields remain private. The RPC is SECURITY INVOKER.
 
 create or replace function public.bazarika_public_seller_store(p_seller_id uuid)
 returns table(seller_id uuid, store_name text, description text)
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $function$
   select s.user_id, s.store_name, s.description
@@ -21,5 +20,13 @@ revoke all on function public.bazarika_public_seller_store(uuid)
 grant execute on function public.bazarika_public_seller_store(uuid)
   to anon, authenticated, service_role;
 
+revoke select on public.shopnova_sellers from anon, authenticated;
+grant select (user_id, store_name, description, status)
+  on public.shopnova_sellers to anon, authenticated;
+
 drop policy if exists "ShopNova public approved seller storefront"
   on public.shopnova_sellers;
+create policy "A.R.T approved seller storefront read"
+  on public.shopnova_sellers
+  for select to anon, authenticated
+  using (status = 'approved');
