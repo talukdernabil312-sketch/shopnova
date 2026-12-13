@@ -221,7 +221,9 @@ async function syncBazarikaCartToDatabase(){
  const rows=cart.filter(x=>/^[0-9a-f-]{36}$/i.test(String(x.id))).map(x=>({user_id:uid,product_id:String(x.id),quantity:Math.max(1,Math.floor(Number(x.qty)||1))}));
  const {data:existing,error:readError}=await db.from("cart_items").select("product_id").eq("user_id",uid);
  if(readError)throw readError;
+ if(user?.id!==uid)return;
  if(rows.length){const {error}=await db.from("cart_items").upsert(rows,{onConflict:"user_id,product_id"});if(error)throw error;}
+ if(user?.id!==uid)return;
  const keep=new Set(rows.map(x=>x.product_id));
  const remove=(existing||[]).map(x=>String(x.product_id)).filter(id=>!keep.has(id));
  if(remove.length){const {error}=await db.from("cart_items").delete().eq("user_id",uid).in("product_id",remove);if(error)throw error;}
