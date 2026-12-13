@@ -96,7 +96,16 @@ Deno.serve(async (req: Request) => {
       p_event_id: eventId, p_event_type: eventType || "unknown", p_payload_sha256: payloadDigest
     });
     if (claimError || typeof shouldProcess !== "boolean") return reply({ error: "Could not record webhook event" }, 500);
-    if (!shouldProcess) return reply({ received: true, processed: true, duplicate: true });
+    if (!shouldProcess) {
+      const { data: priorEvents, error: priorEventError } = await admin.rpc("bazarika_get_moneybag_webhook_event", { p_event_id: eventId });
+      const priorEvent = Array.isArray(priorEvents) ? priorEvents[0] : null;
+      if (priorEventError || !priorEvent) return reply({ error: "Webhook event state could not be confirmed; retry required" }, 503);
+      if (priorEvent.payload_sha256 !== payloadDigest || priorEvent.event_type !== (eventType || "unknown")) {
+        return reply({ error: "Webhook event ID collision" }, 409);
+      }
+      if (priorEvent.status === "processed") return reply({ received: true, processed: true, duplicate: true });
+      return reply({ received: true, processed: false, retry: true }, 503);
+    }
     if (eventType === "payment.success") {
       const d = payload.data || {};
       const reference = String(d.reference || payload.order_id || "");
@@ -131,7 +140,10 @@ Deno.serve(async (req: Request) => {
   if (previousPending) {
     const ageMs = Date.now() - new Date(previousPending.created_at).getTime();
     if (ageMs < 30 * 60 * 1000) return reply({ error: "A payment session is already pending for this order. Please wait or check My Orders before retrying." }, 409);
-    await admin.from("payments").update({ status: "failed", updated_at: new Date().toISOString(), metadata: { expired_session: true } }).eq("id", previousPending.id).eq("status", "pending");
+    const { error: expireError } = await admin.from("payments").update({ status: "failed", updated_at: new Date().toISOString(), metadata: { expired_session: true, expired_at: new Date().toISOString() } }).eq("id", previousPending.id).eq("status", "pending");
+    if (expireError) return reply({ error: "Could not safely expire the previous payment session; please retry shortly." }, 503);
+    const { error: resetError } = await admin.from("orders").update({ payment_status: "unpaid", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "pending").eq("payment_status", "pending");
+    if (resetError) return reply({ error: "Previous payment expired; order status needs review.", code: "PAYMENT_STATUS_SYNC_REVIEW" }, 202);
   }
 
   const reference = "SN" + crypto.randomUUID().replaceAll("-", "").slice(0, 28);
@@ -164,6 +176,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "Could not start Moneybag checkout", detail: gateway?.error?.message || "Gateway rejected the request" }, 502);
   }
   await admin.from("payments").update({ metadata: { environment: SANDBOX ? "sandbox" : "live", session_id: gateway.data.session_id || null, expires_at: gateway.data.expires_at || null } }).eq("id", payment.id);
-  await admin.from("orders").update({ payment_method: "moneybag", payment_status: "pending", updated_at: new Date().toISOString() }).eq("id", order.id).in("payment_status", ["unpaid", "pending"]);
+  const { data: pendingOrder, error: pendingOrderError } = await admin.from("orders").update({ payment_method: "moneybag", payment_status: "pending", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "pending").in("payment_status", ["unpaid", "pending"]).select("id").maybeSingle();
+  if (pendingOrderError || !pendingOrder) return reply({ error: "Payment session created; order status sync needs review", code: "PAYMENT_STATUS_SYNC_REVIEW", reference }, 202);
   return reply({ payment_url: checkoutUrl, reference, order_number: order.order_number });
 });
