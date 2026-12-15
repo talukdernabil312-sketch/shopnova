@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://shopnova-liart.vercel.app/sitemap.xml
+Sitemap: https://art-bazar-nabiltalukder658-2534.vercel.app/sitemap.xml
