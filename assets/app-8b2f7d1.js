@@ -184,7 +184,8 @@ async function loadProductSellerTrust(sellerId){
   return;
  }
  const r=repError?null:(Array.isArray(rep)?rep[0]:rep);
- const rating=r&&r.average_rating!==null&&r.average_rating!==undefined?Number(r.average_rating).toFixed(2)+"/5 · "+Number(r.verified_review_count||0)+" verified reviews":"No verified reviews yet";
+ const reviewCount=Number(r?.verified_review_count||0);
+ const rating=r&&r.average_rating!==null&&r.average_rating!==undefined?Number(r.average_rating).toFixed(2)+"/5 · "+reviewCount+" verified reviews":reviewCount>0?"Building rating · "+reviewCount+" verified reviews":"No verified reviews yet";
  const completion=r&&r.completion_rate!==null&&r.completion_rate!==undefined?Number(r.completion_rate)+"%":"Building order history";
  const score=r&&r.reputation_score!==null&&r.reputation_score!==undefined?Number(r.reputation_score)+"/100":"Building reputation";
  current.innerHTML='<div class="product-seller-top"><span class="seller-verified-badge">✓ Identity-verified seller</span><button class="navbtn" type="button" data-seller="'+escapeHTML(sellerId)+'" data-action="visit-seller">Visit store</button></div><h3>'+escapeHTML(seller.store_name||"A.R.T BAZAR Seller")+'</h3>'+(seller.description?'<p class="muted">'+escapeHTML(seller.description)+'</p>':'')+'<div class="product-seller-metrics"><span><b>'+escapeHTML(rating)+'</b><small>Seller rating</small></span><span><b>'+escapeHTML(completion)+'</b><small>Order completion · 90 days</small></span><span><b>'+escapeHTML(score)+'</b><small>Reputation score</small></span></div><small class="seller-verified-note">Identity review and verified contact are required for seller approval. Ratings are based on published verified-purchase reviews.</small>';
