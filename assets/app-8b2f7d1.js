@@ -2568,6 +2568,10 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="scroll-top"){window.scrollTo({top:0,behavior:"smooth"});return}
+ if(action==="scroll-products"){document.getElementById("products")?.scrollIntoView({behavior:"smooth"});return}
+ if(action==="set-language"){setBazarikaLanguage(button.dataset.value||document.getElementById("languageSelect")?.value||"bn");return}
+ if(action==="modal-backdrop"&&event.target===button){closeModal();return}
  if(action==="open-notifications"){openNotifications();return}
  if(action==="open-wishlist"){openWishlist();return}
  if(action==="open-cart"){openCart();return}
@@ -2675,6 +2679,10 @@ document.addEventListener("click",event=>{
  if(action==="visit-seller"&&button.dataset.seller){openSellerStorefront(button.dataset.seller);return}
  if(action==="select-image"){selectProductImage(button);return}
 });
+
+document.addEventListener("input",event=>{const el=event.target;if(el instanceof Element&&el.matches('[data-render-products="input"]'))renderProducts()});
+document.addEventListener("change",event=>{const el=event.target;if(!(el instanceof Element))return;if(el.matches('[data-render-products="change"]'))renderProducts();if(el.id==="languageSelect")setBazarikaLanguage(el.value)});
+
 init();
 
 /* A.R.T BAZAR Smart Assistant — guided support widget (FAQ + secure human handoff). */
