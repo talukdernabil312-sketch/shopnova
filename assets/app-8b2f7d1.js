@@ -258,7 +258,7 @@ function closeModal(){document.getElementById("modalBack").classList.add("hidden
 function openCart(){
  let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
  const lines=cart.map(x=>'<article class="cartline"><div class="cartline-info"><b>'+escapeHTML(x.name)+'</b><div class="muted">'+money(x.price)+' each</div><div class="cartline-controls"><button class="navbtn" aria-label="Decrease quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+safeJsArg(x.id)+'\',-1)">−</button><span class="cart-quantity">'+x.qty+'</span><button class="navbtn" aria-label="Increase quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+safeJsArg(x.id)+'\',1)">+</button></div></div><div class="cartline-total"><b>'+money(x.price*x.qty)+'</b></div></article>').join("");
- modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" onclick="closeModal();document.getElementById(\'products\')?.scrollIntoView({behavior:\'smooth\'})">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' onclick="checkout()">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
+ modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" onclick="closeModal();document.getElementById(\'products\')?.scrollIntoView({behavior:\'smooth\'})">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' data-action="checkout">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
 }
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){
@@ -267,8 +267,8 @@ function openAuth(){
  <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
  <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="Enter your password (new accounts: 10+ characters)"></div>
  <div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div>
- <button class="navbtn" style="margin-top:10px" onclick="openPasswordRecovery()">Forgot password?</button>
- <button class="navbtn" id="signupResendBtn" style="display:none;margin-top:8px" onclick="resendSignupVerification()">Resend verification email</button>
+ <button class="navbtn" style="margin-top:10px" data-action="password-recovery">Forgot password?</button>
+ <button class="navbtn" id="signupResendBtn" style="display:none;margin-top:8px" data-action="resend-verification">Resend verification email</button>
  <div id="authMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>`);
 }
 async function resendSignupVerification(){
@@ -284,7 +284,7 @@ async function resendSignupVerification(){
 }
 async function openPasswordRecovery(){
  const email=document.getElementById('authEmail')?.value.trim()||'';
- modal('<h2>Reset your password</h2><p class="muted">Enter your account email to request a secure reset link.</p><div class="field"><label>Email address</label><input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" value="'+escapeHTML(email)+'" placeholder="you@example.com"></div><button class="primary" id="recoveryRequestBtn" onclick="sendPasswordRecovery()">Send reset link</button><div id="recoveryMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>');
+ modal('<h2>Reset your password</h2><p class="muted">Enter your account email to request a secure reset link.</p><div class="field"><label>Email address</label><input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" value="'+escapeHTML(email)+'" placeholder="you@example.com"></div><button class="primary" id="recoveryRequestBtn" data-action="send-password-recovery">Send reset link</button><div id="recoveryMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>');
 }
 let bazarikaRecoveryRequestBusy=false;
 async function sendPasswordRecovery(){
@@ -2568,6 +2568,11 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="checkout"){checkout();return}
+ if(action==="auth"&&button.dataset.authMode){auth(button.dataset.authMode);return}
+ if(action==="password-recovery"){openPasswordRecovery();return}
+ if(action==="resend-verification"){resendSignupVerification();return}
+ if(action==="send-password-recovery"){sendPasswordRecovery();return}
  if(action==="select-category"&&button.dataset.category){activeCategory=button.dataset.category||"All";renderCategories();renderProducts();return}
  if(action==="toggle-wishlist"&&productId){toggleWishlist(productId);return}
  if(action==="wishlist-remove-refresh"&&productId){toggleWishlist(productId).then(openWishlist);return}
