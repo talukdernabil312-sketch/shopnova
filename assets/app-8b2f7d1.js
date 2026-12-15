@@ -1,6 +1,7 @@
 
 const CONFIG={SUPABASE_URL:"https://dqijdkmobvcjojckgbvg.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_gg5mCVIZyyXmIntU7DsSQQ_tbhK68tN"};
 let customerOrderCache=[];
+let ownerMarketplaceAnalyticsRequest=0;
 let notificationChannel=null;
 let db=null,user=null,products=[],activeCategory="All",productVisibleLimit=12,productFilterSignature="",cart=(()=>{try{const saved=localStorage.getItem("bazarika_cart_guest"),legacy=localStorage.getItem("bazarika_cart")??localStorage.getItem("shopnova_cart");if(saved!==null)return JSON.parse(saved);if(legacy!==null){localStorage.setItem("bazarika_cart_guest",legacy);localStorage.removeItem("bazarika_cart");localStorage.removeItem("shopnova_cart");return JSON.parse(legacy)}return []}catch(e){return []}})(),wishlistIds=new Set(),recentlyViewedIds=(()=>{try{const saved=localStorage.getItem("bazarika_recently_viewed"),legacy=localStorage.getItem("shopnova_recently_viewed");if(saved!==null)return JSON.parse(saved).slice(0,8);if(legacy!==null){localStorage.setItem("bazarika_recently_viewed",legacy);localStorage.removeItem("shopnova_recently_viewed");return JSON.parse(legacy).slice(0,8)}return []}catch(e){return []}})(),compareProductIds=(()=>{try{const saved=localStorage.getItem("bazarika_compare"),legacy=localStorage.getItem("shopnova_compare");if(saved!==null)return JSON.parse(saved).slice(0,3);if(legacy!==null){localStorage.setItem("bazarika_compare",legacy);localStorage.removeItem("shopnova_compare");return JSON.parse(legacy).slice(0,3)}return []}catch(e){return []}})()
 const demoProducts=[];
@@ -1502,10 +1503,14 @@ async function revokeOwnerStaffAccess(userId){
 async function loadOwnerMarketplaceAnalytics(){
  const host=document.getElementById('artAnalyticsReport');if(!host||!db)return;
  const from=document.getElementById('artAnalyticsFrom')?.value,to=document.getElementById('artAnalyticsTo')?.value;
- if(!from||!to||from>to){host.innerHTML='<div class="notice danger">Choose a valid date range.</div>';return}
+ const datePattern=/^\\d{4}-\\d{2}-\\d{2}$/;
+ const fromMs=Date.parse(from+'T00:00:00Z'),toMs=Date.parse(to+'T00:00:00Z');
+ if(!datePattern.test(from||'')||!datePattern.test(to||'')||!Number.isFinite(fromMs)||!Number.isFinite(toMs)||new Date(fromMs).toISOString().slice(0,10)!==from||new Date(toMs).toISOString().slice(0,10)!==to||fromMs>toMs){host.innerHTML='<div class="notice danger">Choose valid start and end dates.</div>';return}
+ if(toMs-fromMs>366*86400000){host.innerHTML='<div class="notice danger">For performance, select a period of 12 months or less.</div>';return}
+ const requestId=++ownerMarketplaceAnalyticsRequest;
  host.innerHTML='<div class="notice">Loading ledger-based analytics…</div>';
  const {data,error}=await db.rpc('bazarika_owner_marketplace_analytics',{p_from:from,p_to:to});
- if(!host.isConnected)return;
+ if(!host.isConnected||requestId!==ownerMarketplaceAnalyticsRequest)return;
  if(error){host.innerHTML='<div class="notice danger">Analytics unavailable. Owner MFA/AAL2 may be required. '+escapeHTML(error.message||'')+'</div>';return}
  const r=data||{},p=r.period||{},pay=r.payouts||{},cat=r.catalog||{},sellers=Array.isArray(r.top_sellers)?r.top_sellers:[],products=Array.isArray(r.top_products)?r.top_products:[],trend=Array.isArray(r.monthly_trend)?r.monthly_trend:[];
  const stat=(label,value)=>'<div class="stat"><span class="muted">'+label+'</span><b>'+value+'</b></div>';
