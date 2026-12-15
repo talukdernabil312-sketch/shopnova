@@ -446,3 +446,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .shopfilters input,.shopfilters select{font-size:16px;min-height:44px}
 }
 /* A.R.T progressive product grid rendering */\n.product-pagination{display:flex;justify-content:center;align-items:center;min-height:54px;padding:12px 0 4px;color:#71809b;font-size:12px}\n.product-pagination button{min-height:42px;padding:10px 20px;border:1px solid #dce5f5;border-radius:11px;background:#f5f8ff;color:#2455b7;font-weight:800;cursor:pointer}\n.product-pagination button:hover{background:#edf2ff;border-color:#cbd9ff}\n@media(prefers-reduced-motion:reduce){.product-pagination button{transition:none}}\n
+/* Notification state presentation: CSP-friendly classes */
+.notification-list-item{margin:10px 0}
+.notification-list-item.is-read{opacity:.7}
+.notification-list-item.is-unread{border-left:4px solid var(--brand)}
