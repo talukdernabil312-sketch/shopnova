@@ -167,6 +167,27 @@ function selectProductImage(button){
  image.src=button.dataset.image;
  document.querySelectorAll(".gallery-thumb").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",active?"true":"false")});
 }
+async function loadProductSellerTrust(sellerId){
+ const host=document.getElementById("productSellerTrust");
+ if(!host||!sellerId||host.dataset.sellerId!==String(sellerId)||!db)return;
+ const [{data,error},{data:rep,error:repError}]=await Promise.all([
+  db.rpc("bazarika_public_seller_store",{p_seller_id:sellerId}),
+  db.rpc("bazarika_public_seller_reputation",{p_seller_id:sellerId})
+ ]);
+ const current=document.getElementById("productSellerTrust");
+ if(!current||current.dataset.sellerId!==String(sellerId))return;
+ const seller=Array.isArray(data)?data[0]:data;
+ if(error||!seller){
+  current.innerHTML='<p class="muted">Seller profile is currently unavailable.</p>';
+  if(error)console.warn("Product seller profile lookup failed:",error.message);
+  return;
+ }
+ const r=repError?null:(Array.isArray(rep)?rep[0]:rep);
+ const rating=r&&r.average_rating!==null&&r.average_rating!==undefined?Number(r.average_rating).toFixed(2)+"/5 · "+Number(r.verified_review_count||0)+" verified reviews":"No verified reviews yet";
+ const completion=r&&r.completion_rate!==null&&r.completion_rate!==undefined?Number(r.completion_rate)+"%":"Building order history";
+ const score=r&&r.reputation_score!==null&&r.reputation_score!==undefined?Number(r.reputation_score)+"/100":"Building reputation";
+ current.innerHTML='<div class="product-seller-top"><span class="seller-verified-badge">✓ Identity-verified seller</span><button class="navbtn" type="button" data-seller="'+escapeHTML(sellerId)+'" data-action="visit-seller">Visit store</button></div><h3>'+escapeHTML(seller.store_name||"A.R.T BAZAR Seller")+'</h3>'+(seller.description?'<p class="muted">'+escapeHTML(seller.description)+'</p>':'')+'<div class="product-seller-metrics"><span><b>'+escapeHTML(rating)+'</b><small>Seller rating</small></span><span><b>'+escapeHTML(completion)+'</b><small>Order completion · 90 days</small></span><span><b>'+escapeHTML(score)+'</b><small>Reputation score</small></span></div><small class="seller-verified-note">Identity review and verified contact are required for seller approval. Ratings are based on published verified-purchase reviews.</small>';
+}
 async function openProductDetails(id){
  let p=products.find(x=>String(x.id)===String(id));
  if(!p&&db){
@@ -177,13 +198,14 @@ async function openProductDetails(id){
  if(!p)return;
  trackRecentlyViewed(p.id);
  const stock=Number(p.stock??p.stock_quantity??0);
- const sellerButton=p.seller_id?'<button class="navbtn" data-seller="'+escapeHTML(p.seller_id)+'" data-action="visit-seller">Visit seller storefront</button>':'';
+ const sellerButton=p.seller_id?'<section class="product-seller-trust" id="productSellerTrust" data-seller-id="'+escapeHTML(p.seller_id)+'"><p class="muted">Loading verified seller profile…</p></section>':'';
  const gallery=Array.isArray(p.gallery_images)?p.gallery_images.filter(url=>typeof url==="string"&&url.trim()).slice(0,8):[];
  const mainImage=p.image_url||gallery[0]||"";
  const galleryImages=[...new Set([mainImage,...gallery].filter(Boolean))].slice(0,8);
  const imagePanel='<div class="product-media">'+(mainImage?'<div class="product-main-frame"><img decoding="async" id="productMainImage" src="'+safeImageUrl(mainImage)+'" alt="'+escapeHTML(p.name)+'" loading="eager"></div>':'<div class="photo product-main-placeholder">'+escapeHTML(p.emoji||"📦")+'</div>')+(galleryImages.length>1?'<div class="product-gallery" aria-label="Product photos">'+galleryImages.map((url,index)=>'<button type="button" class="gallery-thumb '+(url===mainImage?'active':'')+'" aria-label="View product photo '+(index+1)+'" aria-pressed="'+(url===mainImage?'true':'false')+'" data-image="'+safeImageUrl(url)+'" data-action="select-image"><img decoding="async" src="'+safeImageUrl(url)+'" alt="'+escapeHTML(p.name)+' thumbnail '+(index+1)+'" loading="lazy"></button>').join("")+'</div>':'')+'</div>';
  const html='<div class="product-detail-layout"><div class="product-detail-media">'+imagePanel+'</div><div class="product-detail-info"><div class="tag">'+escapeHTML(p.category||"General")+(p.is_featured?' · Featured':'')+'</div><h2>'+escapeHTML(p.name)+'</h2><div class="price">'+money(p.price)+(Number(p.compare_at_price)>Number(p.price)?'<span class="old">'+money(p.compare_at_price)+'</span>':'')+'</div><p class="muted">'+(stock>0?'In stock · '+stock+' available':'Currently out of stock')+'</p>'+(p.sku?'<p class="muted">SKU: '+escapeHTML(p.sku)+'</p>':'')+(p.brand?'<p><b>Brand:</b> '+escapeHTML(p.brand)+'</p>':'')+(p.model?'<p><b>Model:</b> '+escapeHTML(p.model)+'</p>':'')+'<p><b>Condition:</b> '+escapeHTML(({new:"New",used:"Used",refurbished:"Refurbished"})[p.condition]||"Not specified")+'</p>'+(p.warranty?'<p><b>Warranty:</b> '+escapeHTML(p.warranty)+'</p>':'')+(p.origin_country?'<p><b>Country of origin:</b> '+escapeHTML(p.origin_country)+'</p>':'')+'<p style="white-space:pre-wrap">'+escapeHTML(p.description||"No product description provided.")+'</p>'+(p.specifications&&Object.keys(p.specifications).length?'<h3>Specifications</h3><div class="tablewrap"><table>'+Object.entries(p.specifications).map(([k,v])=>'<tr><th>'+escapeHTML(k)+'</th><td>'+escapeHTML(String(v))+'</td></tr>').join("")+'</table></div>':'')+(p.return_policy?'<p><b>Return policy:</b> '+escapeHTML(p.return_policy)+'</p>':'')+(p.shipping_info?'<p><b>Shipping:</b> '+escapeHTML(p.shipping_info)+'</p>':'')+sellerButton+' <button class="navbtn" data-product="'+escapeHTML(p.id)+'" data-action="open-reviews">Read reviews</button><button class="primary" style="width:100%;margin-top:12px" '+(stock<=0?'disabled':'')+' data-product="'+escapeHTML(p.id)+'" data-action="add-cart">Add to cart</button></div></div>';
  modal(html.replace("</div></div>","</div>"+renderRecommendations(p)+"</div></div>"));
+ if(p.seller_id)loadProductSellerTrust(p.seller_id);
 }
 let sellerStoreToken=0,sellerStorePage=0,sellerStoreId=null,sellerStoreInfo=null,sellerStoreProducts=[],productDetailCache={};
 async function openSellerStorefront(sellerId){
