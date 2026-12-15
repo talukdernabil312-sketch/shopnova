@@ -174,3 +174,10 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .u-notice-compact{margin-top:8px;padding:8px}
 .u-my-6{margin:6px 0}
 .u-gap-4{gap:4px}
+
+
+/* Semantic hidden state and assistant status indicator */
+.u-hidden{display:none!important}
+.u-mt-8{margin-top:8px}
+.u-mt-10{margin-top:10px}
+.u-status-dot{color:#8ff0c2}
