@@ -1081,9 +1081,13 @@ async function createBazarikaCoupon(){
 }
 async function toggleBazarikaCoupon(id,is_active){const {error}=await db.from('shopnova_coupons').update({is_active}).eq('id',id);if(error){alert(error.message);return}await adminTab('coupons')}
 async function deleteBazarikaCoupon(id){if(!confirm('Delete this coupon? Coupons already used by orders cannot be deleted.'))return;const {error}=await db.from('shopnova_coupons').delete().eq('id',id);if(error){alert('Coupon could not be deleted: '+error.message);return}await adminTab('coupons')}
+let couponPreviewRequest=0;
 async function previewBazarikaCoupon(){
- const code=(document.getElementById('couponInput')?.value||'').trim().toUpperCase(),msg=document.getElementById('couponMsg');if(!code){msg.textContent='Enter a coupon code.';return}
- const {data,error}=await db.rpc('shopnova_preview_coupon',{p_code:code});if(error){msg.textContent=error.message;appliedBazarikaCoupon='';return}
+ const requestId=++couponPreviewRequest,code=(document.getElementById('couponInput')?.value||'').trim().toUpperCase(),msg=document.getElementById('couponMsg');
+ if(!code){appliedBazarikaCoupon='';updateCheckoutTotal(0);msg.textContent='Enter a coupon code.';return}
+ const {data,error}=await db.rpc('shopnova_preview_coupon',{p_code:code});
+ if(requestId!==couponPreviewRequest)return;
+ if(error){msg.textContent=error.message;appliedBazarikaCoupon='';updateCheckoutTotal(0);return}
  appliedBazarikaCoupon=data.code;msg.textContent='Coupon applied: save '+money(data.discount_amount);updateCheckoutTotal(data.discount_amount);
 }
 let appliedBazarikaCoupon='';
