@@ -2009,6 +2009,7 @@ function printOrderInvoice(orderId){
  if(!order){alert("Order details are unavailable. Please reopen My Orders.");return}
  const w=window.open("","_blank","width=900,height=720");
  if(!w){alert("Please allow pop-ups to print your invoice.");return}
+ w.opener=null;
  const items=(order.order_items||[]).map(i=>'<tr><td>'+escapeHTML(i.product_name)+'</td><td>'+Number(i.quantity||0)+'</td><td>'+money(i.unit_price)+'</td><td>'+money(i.line_total)+'</td></tr>').join("");
  const paymentEvidence=(order.payment_evidence||[]).map(p=>'<p>'+escapeHTML(p.provider||order.payment_method||'Gateway')+' · '+escapeHTML(p.status)+' · '+money(p.amount)+' · Reference: '+escapeHTML(p.provider_reference||'Not supplied')+(p.paid_at?' · '+new Date(p.paid_at).toLocaleString():'')+'</p>').join('')||'<p>No gateway transaction record is available.</p>';
  const subtotal=order.subtotal??(order.order_items||[]).reduce((n,i)=>n+Number(i.line_total||0),0),discount=Number(order.discount_amount||0),delivery=Number(order.delivery_fee||0),address=order.delivery_address_snapshot||{};
