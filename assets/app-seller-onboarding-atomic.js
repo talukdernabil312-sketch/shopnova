@@ -2284,11 +2284,9 @@ async function submitSellerApplication(){
  if(!user?.id||!store_name){alert("A store name is required. Please sign in and try again.");return}
  if(!document.getElementById("sellerAgreementAccepted")?.checked){alert("Please read and accept the Seller Agreement before submitting.");return}
  const button=document.querySelector("#modal .primary");if(button)button.disabled=true;
- const {data:agreement,error:agreementError}=await db.rpc("bazarika_accept_current_seller_agreement");
- if(agreementError||!agreement?.success){if(button)button.disabled=false;alert("Agreement acceptance could not be recorded: "+(agreementError?.message||"Please try again."));return}
- const {error}=await db.from("shopnova_sellers").insert({user_id:user.id,store_name,description,status:"pending"});
- if(error){if(button)button.disabled=false;alert("Application failed: "+(error.message||"Please verify your email and phone, then try again."));return}
- closeModal();document.getElementById("sellerStatus").textContent="Application submitted. A.R.T BAZAR admin approval is required.";toast("Seller application submitted");
+ const {data:application,error}=await db.rpc("bazarika_submit_seller_application",{p_store_name:store_name,p_description:description});
+ if(error||!application?.success){if(button)button.disabled=false;alert("Application failed: "+(error?.message||application?.message||"Please verify your email and phone, then try again."));return}
+ closeModal();document.getElementById("sellerStatus").textContent="Application submitted. Your agreement acceptance is recorded and admin approval is required.";toast("Seller application submitted");
 }
 async function saveSellerStock(productId){
  const input=document.getElementById("sellerStock-"+productId),value=Number(input?.value),expectedVersion=Number(input?.dataset.stockVersion);
