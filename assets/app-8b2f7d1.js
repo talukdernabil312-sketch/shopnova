@@ -2624,3 +2624,26 @@ init();
  root.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.q;add(b.textContent,"user");add(answer(key),"bot");if(key==="human"){const c=document.createElement("button");c.type="button";c.textContent="Create support ticket →";c.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";c.onclick=handoff;messages.appendChild(c)}}));
  window.artOpenSmartAssistant=open;
 })();
+
+
+async function openReferralCenter(){
+ if(!user){openAuth();return}
+ const {data,error}=await db.rpc("bazarika_my_referral_summary");
+ if(error){alert("Referral details could not be loaded: "+error.message);return}
+ const s=data||{},code=String(s.referral_code||""),link=code?window.location.origin+"/?ref="+encodeURIComponent(code):"",incoming=new URLSearchParams(window.location.search).get("ref")||"";
+ modal(`<h2>Referral & rewards</h2><p class="muted">Invite friends to A.R.T BAZAR. Referral activity is linked securely to your account.</p>
+ <div class="panel"><div class="muted">Your referral code</div><div style="font-size:25px;font-weight:800;letter-spacing:2px;margin:8px 0">${escapeHTML(code||"Not available")}</div><button class="primary" type="button" onclick="copyBazarikaReferral('${escapeHTML(code)}')">Copy code</button> <button class="navbtn" type="button" onclick="copyBazarikaReferral('${escapeHTML(link)}')">Copy invite link</button></div>
+ <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0"><div class="panel"><div class="muted">Total referrals</div><strong style="font-size:22px">${Number(s.total_referrals||0)}</strong></div><div class="panel"><div class="muted">Qualified referrals</div><strong style="font-size:22px">${Number(s.qualified_referrals||0)}</strong></div></div>
+ <h3>Have a referral code?</h3><p class="muted">Apply it before your first order. Only one referral can be applied per account.</p><div class="field"><label for="bazarikaApplyReferralCode">Referral code</label><input id="bazarikaApplyReferralCode" maxlength="11" autocomplete="off" value="${escapeHTML(incoming)}" placeholder="ARTXXXXXXXX"></div><button class="primary" id="bazarikaApplyReferralBtn" type="button" onclick="applyBazarikaReferralCode()">Apply referral code</button><div id="bazarikaReferralMessage" class="muted" role="status" aria-live="polite"></div>
+ <p class="muted" style="margin-top:12px">Programme status: tracking only. No points or cash rewards are active yet. Qualification requires verified order conditions.</p>`);
+}
+async function copyBazarikaReferral(value){const v=String(value||"");if(!v)return;try{await navigator.clipboard.writeText(v);toast("Copied to clipboard")}catch(e){window.prompt("Copy this referral code or link:",v)}}
+async function applyBazarikaReferralCode(){
+ const input=document.getElementById("bazarikaApplyReferralCode"),button=document.getElementById("bazarikaApplyReferralBtn"),message=document.getElementById("bazarikaReferralMessage"),code=String(input?.value||"").trim().toUpperCase();
+ if(!/^ART[A-F0-9]{8}$/.test(code)){if(message)message.textContent="Enter a valid A.R.T referral code.";return}
+ if(button)button.disabled=true;if(message)message.textContent="Applying referral code…";
+ const {data,error}=await db.rpc("bazarika_apply_referral_code",{p_code:code});
+ if(error){if(message)message.textContent=error.message;if(button)button.disabled=false;return}
+ if(message)message.textContent=(data&&data.message)||"Referral code applied successfully.";if(input)input.disabled=true;if(button)button.disabled=true;toast("Referral code applied");
+}
+
