@@ -66,7 +66,7 @@ function handleBazarikaPaymentReturn(){
   :payment==='fail'?'Payment was not confirmed. Your order may remain unpaid; check My Orders before trying again.'
   :payment==='cancel'?'You cancelled the gateway checkout. Your order remains available in My Orders.'
   :'Gateway response received. Payment verification may still be processing.';
- modal('<h2>Payment update</h2><p>'+escapeHTML(provider)+' · '+escapeHTML(message)+'</p><p class="muted">A redirect alone is not proof of payment. A.R.T BAZAR confirms payment only after server-side gateway validation.</p><button class="primary" onclick="customerOrders()">Check My Orders</button><button class="navbtn" onclick="closeModal()">Close</button>');
+ modal('<h2>Payment update</h2><p>'+escapeHTML(provider)+' · '+escapeHTML(message)+'</p><p class="muted">A redirect alone is not proof of payment. A.R.T BAZAR confirms payment only after server-side gateway validation.</p><button class="primary" data-action="customer-orders">Check My Orders</button><button class="navbtn" data-action="close-modal">Close</button>');
 }
 let productPage=0,productTotal=0,productQueryToken=0,productPageSize=12,availableCategories=[];
 async function loadProducts(){if(!db){products=demoProducts;productTotal=products.length;availableCategories=[...new Set(demoProducts.map(p=>p.category))]}else{const {data:cats,error:catError}=await db.from("categories").select("name").eq("is_active",true).order("sort_order",{ascending:true}).order("name",{ascending:true});if(catError)console.warn("A.R.T BAZAR categories:",catError.message);availableCategories=(cats||[]).map(x=>x.name).filter(Boolean);if(user)await loadWishlistIds()}renderCategories();await renderProducts()}
@@ -257,7 +257,7 @@ function modal(html){document.getElementById("modalContent").innerHTML=html;docu
 function closeModal(){document.getElementById("modalBack").classList.add("hidden")}
 function openCart(){
  let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
- const lines=cart.map(x=>'<article class="cartline"><div class="cartline-info"><b>'+escapeHTML(x.name)+'</b><div class="muted">'+money(x.price)+' each</div><div class="cartline-controls"><button class="navbtn" aria-label="Decrease quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+safeJsArg(x.id)+'\',-1)">−</button><span class="cart-quantity">'+x.qty+'</span><button class="navbtn" aria-label="Increase quantity of '+escapeHTML(x.name)+'" onclick="changeQty(\''+safeJsArg(x.id)+'\',1)">+</button></div></div><div class="cartline-total"><b>'+money(x.price*x.qty)+'</b></div></article>').join("");
+ const lines=cart.map(x=>'<article class="cartline"><div class="cartline-info"><b>'+escapeHTML(x.name)+'</b><div class="muted">'+money(x.price)+' each</div><div class="cartline-controls"><button class="navbtn" aria-label="Decrease quantity of '+escapeHTML(x.name)+'" data-action="change-qty" data-id="'+safeJsArg(x.id)+'\',-1)">−</button><span class="cart-quantity">'+x.qty+'</span><button class="navbtn" aria-label="Increase quantity of '+escapeHTML(x.name)+'" data-action="change-qty" data-id="'+safeJsArg(x.id)+'\',1)">+</button></div></div><div class="cartline-total"><b>'+money(x.price*x.qty)+'</b></div></article>').join("");
  modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" onclick="closeModal();document.getElementById(\'products\')?.scrollIntoView({behavior:\'smooth\'})">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' data-action="checkout">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
 }
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
@@ -310,7 +310,7 @@ let bazarikaRecoveryUpdateInProgress=false;
 let bazarikaPendingPasswordRecovery=false;
 function openPasswordUpdate(){
  bazarikaRecoveryUpdateInProgress=true;
- modal('<h2>Create a new password</h2><p class="muted">Use a password you do not use on other websites.</p><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" id="recoveryPasswordSaveBtn" onclick="saveRecoveredPassword()">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
+ modal('<h2>Create a new password</h2><p class="muted">Use a password you do not use on other websites.</p><div class="field"><label>New password</label><input id="newAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" id="recoveryPasswordSaveBtn" data-action="save-recovered-password">Update password</button><div id="passwordUpdateMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 async function saveRecoveredPassword(){
  const p=document.getElementById('newAccountPassword')?.value||'',q=document.getElementById('confirmAccountPassword')?.value||'',m=document.getElementById('passwordUpdateMsg');
@@ -1137,7 +1137,7 @@ async function placeOrder(){
     // The order remains pending; payment can be retried from My Orders.
     appliedBazarikaCoupon='';
     const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
-    modal('<div class="notice danger"><h2>Order created — payment pending</h2><p>Your order <b>'+escapeHTML(orderNo)+'</b> was saved, but the online payment page could not be opened.</p><p>'+escapeHTML(paymentData?.error||paymentError?.message||"Please try again from My Orders.")+'</p><p>Your order is still unpaid. Do not place the same order again.</p></div><button class="primary" onclick="customerOrders()">Open My Orders</button>');
+    modal('<div class="notice danger"><h2>Order created — payment pending</h2><p>Your order <b>'+escapeHTML(orderNo)+'</b> was saved, but the online payment page could not be opened.</p><p>'+escapeHTML(paymentData?.error||paymentError?.message||"Please try again from My Orders.")+'</p><p>Your order is still unpaid. Do not place the same order again.</p></div><button class="primary" data-action="customer-orders">Open My Orders</button>');
     return;
    }
    cart=[];saveCart();appliedBazarikaCoupon='';
@@ -1145,8 +1145,8 @@ async function placeOrder(){
   }
   cart=[];saveCart();appliedBazarikaCoupon='';
   const orderNo=order.order_number||String(order.order_id||"").slice(0,8);
-  modal('<div class="notice success"><h2>Order placed successfully!</h2><p>Thank you for shopping with A.R.T BAZAR.</p><p>Order number: <b>'+escapeHTML(orderNo)+'</b></p><p>Payment: Cash on Delivery</p><hr><p>Subtotal: '+money(order.subtotal||0)+'</p><p>Discount: −'+money(order.discount_amount||0)+'</p><p>Delivery fee: '+money(order.delivery_fee||0)+'</p><h3>Total to pay: '+money(order.total_amount||0)+'</h3><p class="muted">Your order is pending confirmation. You can follow order status and courier tracking from My Orders.</p></div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="primary" onclick="customerOrders()">View my orders</button><button class="navbtn" onclick="closeModal()">Continue shopping</button></div>');
- }catch(e){const message=String(e?.message||"");if(/verify your email address/i.test(message)){modal('<div class="notice danger"><h2>Email verification required</h2><p>Please verify your email address from your inbox, then sign in again before placing an order.</p><p class="muted">Your cart has been kept safe. No order was created.</p></div><button class="primary" onclick="closeModal()">Close</button>');}else alert(message||"Order could not be placed.");if(button){button.disabled=false;button.textContent="Place order"}}
+  modal('<div class="notice success"><h2>Order placed successfully!</h2><p>Thank you for shopping with A.R.T BAZAR.</p><p>Order number: <b>'+escapeHTML(orderNo)+'</b></p><p>Payment: Cash on Delivery</p><hr><p>Subtotal: '+money(order.subtotal||0)+'</p><p>Discount: −'+money(order.discount_amount||0)+'</p><p>Delivery fee: '+money(order.delivery_fee||0)+'</p><h3>Total to pay: '+money(order.total_amount||0)+'</h3><p class="muted">Your order is pending confirmation. You can follow order status and courier tracking from My Orders.</p></div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="primary" data-action="customer-orders">View my orders</button><button class="navbtn" data-action="close-modal">Continue shopping</button></div>');
+ }catch(e){const message=String(e?.message||"");if(/verify your email address/i.test(message)){modal('<div class="notice danger"><h2>Email verification required</h2><p>Please verify your email address from your inbox, then sign in again before placing an order.</p><p class="muted">Your cart has been kept safe. No order was created.</p></div><button class="primary" data-action="close-modal">Close</button>');}else alert(message||"Order could not be placed.");if(button){button.disabled=false;button.textContent="Place order"}}
 }
 async function reviewBazarikaDeletion(id,status){
  const note=document.getElementById('deletionNote-'+id)?.value.trim()||'';
@@ -2568,6 +2568,11 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="auth"&&button.dataset.authMode){auth(button.dataset.authMode);return}
+ if(action==="save-recovered-password"){saveRecoveredPassword();return}
+ if(action==="customer-orders"){customerOrders();return}
+ if(action==="close-modal"){closeModal();return}
+ if(action==="change-qty"&&button.dataset.id){const delta=button.textContent.trim()==="−"?-1:1;changeQty(button.dataset.id,delta);return}
  if(action==="checkout"){checkout();return}
  if(action==="auth"&&button.dataset.authMode){auth(button.dataset.authMode);return}
  if(action==="password-recovery"){openPasswordRecovery();return}
