@@ -78,3 +78,13 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .product-seller-metrics b{font-size:12px;color:#f3d48c;overflow-wrap:anywhere}
 .product-seller-metrics small{font-size:10px;color:#a9c7c6;line-height:1.4}
 @media(max-width:520px){.product-seller-trust{padding:12px}.product-seller-metrics{gap:6px}.product-seller-metrics span{padding:7px}.product-seller-metrics b{font-size:11px}.product-seller-metrics small{font-size:9px}}
+
+
+/* Seller dashboard product-performance bars: no inline styles */
+.seller-performance-panel{padding:14px}
+.seller-performance-row{margin:10px 0}
+.seller-performance-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.seller-performance-progress{display:block;width:100%;height:8px;margin-top:6px;overflow:hidden;border:0;border-radius:99px;background:var(--line,#e5e7eb);appearance:none;-webkit-appearance:none;accent-color:var(--primary,#2563eb)}
+.seller-performance-progress::-webkit-progress-bar{border-radius:99px;background:var(--line,#e5e7eb)}
+.seller-performance-progress::-webkit-progress-value{border-radius:99px;background:var(--primary,#2563eb)}
+.seller-performance-progress::-moz-progress-bar{border-radius:99px;background:var(--primary,#2563eb)}
