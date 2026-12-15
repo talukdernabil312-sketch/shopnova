@@ -482,7 +482,7 @@ async function loadBazarikaAccountDeletionStatus(){
  const labels={pending:"Pending review",under_review:"Under review",approved:"Approved for processing",rejected:"Request declined",completed:"Account closure completed"};
  host.innerHTML="<b>"+escapeHTML(labels[item.status]||item.status)+"</b><div class='muted'>Requested: "+escapeHTML(new Date(item.requested_at).toLocaleString())+"</div>"+(item.admin_note?"<div>"+escapeHTML(item.admin_note)+"</div>":"");
  if(button)button.disabled=["pending","under_review","approved","completed"].includes(item.status);
- if(item.status==="pending")host.innerHTML+="<button class='navbtn' style='margin-top:8px' onclick=\"cancelBazarikaAccountDeletion('"+item.id+"')\">Cancel request</button>";
+ if(item.status==="pending")host.innerHTML+="<button class='navbtn' style='margin-top:8px' data-action='cancel-account-deletion' data-id='"+escapeHTML(item.id)+"'>Cancel request</button>";
 }
 async function requestBazarikaAccountDeletion(){
  if(!user||!db)return;
@@ -2633,6 +2633,7 @@ document.addEventListener("click",event=>{
  if(action==="admin-tab"&&button.dataset.tab){adminTab(button.dataset.tab);return}
  if(action==="seller-status-history"&&button.dataset.id){loadSellerStatusHistory(button.dataset.id);return}
  if(action==="review-deletion"&&button.dataset.id&&button.dataset.status){reviewBazarikaDeletion(button.dataset.id,button.dataset.status);return}
+ if(action==="cancel-account-deletion"&&button.dataset.id){cancelBazarikaAccountDeletion(button.dataset.id);return}
  if(action==="resolve-delivery-dispute"&&button.dataset.id&&button.dataset.status){adminResolveCustomerDeliveryDispute(button.dataset.id,button.dataset.status);return}
  if(action==="review-customer-identity"&&button.dataset.id&&button.dataset.status){reviewCustomerIdentity(button.dataset.id,button.dataset.status);return}
  if(action==="review-return"&&button.dataset.id&&button.dataset.status){reviewReturnRequest(button.dataset.id,button.dataset.status);return}
