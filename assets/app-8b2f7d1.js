@@ -291,12 +291,12 @@ function openCart(){
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){
  modal(`<h2>Welcome to A.R.T BAZAR</h2><div class="muted">Sign in or create your customer account.</div>
- <div class="field" id="signupNameWrap" style="display:none"><label>Full name</label><input id="authFullName" type="text" maxlength="120" autocomplete="name" placeholder="Enter your full name"></div>
+ <div id="signupNameWrap" class="field u-hidden"><label>Full name</label><input id="authFullName" type="text" maxlength="120" autocomplete="name" placeholder="Enter your full name"></div>
  <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
  <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="Enter your password (new accounts: 10+ characters)"></div>
  <div class="row"><button class="primary" data-action="auth" data-auth-mode="signin">Sign in</button><button class="navbtn" data-action="auth" data-auth-mode="signup">Create account</button></div>
  <button class="navbtn u-mt-10" data-action="password-recovery">Forgot password?</button>
- <button class="navbtn" id="signupResendBtn" style="display:none;margin-top:8px" data-action="resend-verification">Resend verification email</button>
+ <button id="signupResendBtn" class="navbtn u-mt-8 u-hidden" data-action="resend-verification">Resend verification email</button>
  <div id="authMsg" class="muted u-mt-12" role="status" aria-live="polite"></div>`);
 }
 async function resendSignupVerification(){
@@ -526,7 +526,7 @@ async function openCustomerAccount(){
  <div id="customerIdentityMessage" class="muted" role="status" aria-live="polite"></div>
  <div class="muted u-my-6-10" id="phoneVerifyStatus">${p.phone_verified_at?"Verified phone number":"Phone number not verified"}</div>
  <button class="navbtn" id="phoneOtpSendBtn" data-action="send-customer-phone-otp">Send phone verification code</button>
- <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter SMS code"></div><button class="primary" id="phoneOtpVerifyBtn" data-action="verify-customer-phone-otp">Verify phone</button></div>
+ <div id="phoneOtpWrap" class="u-hidden u-mt-10"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter SMS code"></div><button class="primary" id="phoneOtpVerifyBtn" data-action="verify-customer-phone-otp">Verify phone</button></div>
  <button class="primary u-mt-10" data-action="save-customer-profile">Save profile details</button>
  <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" data-action="load-login-history">Login history</button></div>
  <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
@@ -2819,7 +2819,7 @@ init();
  `;
  document.head.appendChild(style);
  const root=document.createElement("div");root.id="artSmartAssistant";
- root.innerHTML='<section id="artBotPanel" aria-label="A.R.T BAZAR Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T BAZAR Smart Assistant</b><small><span style="color:#8ff0c2">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><div id="artBotTools"><button type="button" id="artBotVoice" aria-label="Voice input">🎙 Voice</button><button type="button" id="artBotSpeak" aria-pressed="false">🔊 Read replies: Off</button><button type="button" id="artBotLanguage">বাংলা / English</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T BAZAR anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T BAZAR Smart Assistant" title="A.R.T BAZAR Smart Assistant">✦</button>';
+ root.innerHTML='<section id="artBotPanel" aria-label="A.R.T BAZAR Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T BAZAR Smart Assistant</b><small><span class="u-status-dot">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><div id="artBotTools"><button type="button" id="artBotVoice" aria-label="Voice input">🎙 Voice</button><button type="button" id="artBotSpeak" aria-pressed="false">🔊 Read replies: Off</button><button type="button" id="artBotLanguage">বাংলা / English</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T BAZAR anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T BAZAR Smart Assistant" title="A.R.T BAZAR Smart Assistant">✦</button>';
  document.body.appendChild(root);
  const panel=root.querySelector("#artBotPanel"),messages=root.querySelector("#artBotMessages"),input=root.querySelector("#artBotInput");
  let speakReplies=false,banglaMode=false;
