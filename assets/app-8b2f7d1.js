@@ -2251,11 +2251,11 @@ async function submitCustomerIdentity(){
  if(!allowed.includes(front.type)||front.size>5242880||(back&&(!allowed.includes(back.type)||back.size>5242880))){if(msg)msg.textContent="Each document must be JPEG, PNG, WebP or PDF and no larger than 5 MB.";return}
  if(!confirm("Submit your identity document for manual A.R.T BAZAR review?"))return;
  if(btn)btn.disabled=true;if(msg)msg.textContent="Uploading documents securely…";
- const base=user.id+"/"+Date.now(),frontPath=base+"-front-"+front.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+ const extensionForType={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};const frontPath=user.id+"/"+crypto.randomUUID()+"."+extensionForType[front.type];
  const up1=await db.storage.from("bazarika-customer-identity").upload(frontPath,front,{upsert:false,contentType:front.type});
  if(up1.error){if(msg)msg.textContent="Front document upload failed: "+up1.error.message;if(btn)btn.disabled=false;return}
  let backPath=null;
- if(back){backPath=base+"-back-"+back.name.replace(/[^a-zA-Z0-9._-]/g,"_");const up2=await db.storage.from("bazarika-customer-identity").upload(backPath,back,{upsert:false,contentType:back.type});if(up2.error){await db.storage.from("bazarika-customer-identity").remove([frontPath]);if(msg)msg.textContent="Back document upload failed: "+up2.error.message;if(btn)btn.disabled=false;return}}
+ if(back){backPath=user.id+"/"+crypto.randomUUID()+"."+extensionForType[back.type];const up2=await db.storage.from("bazarika-customer-identity").upload(backPath,back,{upsert:false,contentType:back.type});if(up2.error){await db.storage.from("bazarika-customer-identity").remove([frontPath]);if(msg)msg.textContent="Back document upload failed: "+up2.error.message;if(btn)btn.disabled=false;return}}
  const {data,error}=await db.rpc("submit_customer_identity",{p_document_type:type,p_legal_name:name,p_document_last4:last4,p_front_path:frontPath,p_back_path:backPath});
  if(error){await db.storage.from("bazarika-customer-identity").remove([frontPath,...(backPath?[backPath]:[])]);if(msg)msg.textContent="Submission failed: "+error.message;if(btn)btn.disabled=false;return}
  if(msg)msg.textContent="Identity submitted successfully. A.R.T BAZAR will review it manually.";
