@@ -88,3 +88,13 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .seller-performance-progress::-webkit-progress-bar{border-radius:99px;background:var(--line,#e5e7eb)}
 .seller-performance-progress::-webkit-progress-value{border-radius:99px;background:var(--primary,#2563eb)}
 .seller-performance-progress::-moz-progress-bar{border-radius:99px;background:var(--primary,#2563eb)}
+
+
+/* Reusable CSP-friendly layout utilities */
+.u-flex-1{flex:1}
+.u-mt-22{margin-top:22px}
+.u-mt-12{margin-top:12px}
+.u-mt-8{margin-top:8px}
+.u-mt-20{margin-top:20px}
+.u-mt-10{margin-top:10px}
+.u-mt-6{margin-top:6px}
