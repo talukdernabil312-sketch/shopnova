@@ -2568,6 +2568,19 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="open-notifications"){openNotifications();return}
+ if(action==="open-wishlist"){openWishlist();return}
+ if(action==="open-cart"){openCart();return}
+ if(action==="open-admin"){openAdmin();return}
+ if(action==="open-staff-portal"){openStaffPortal();return}
+ if(action==="clear-recently-viewed"){clearRecentlyViewed();return}
+ if(action==="open-product-comparison"){openProductComparison();return}
+ if(action==="open-customer-account"){openCustomerAccount();return}
+ if(action==="open-support"){openSupport();return}
+ if(action==="open-referral-center"){openReferralCenter();return}
+ if(action==="seller-dashboard"){sellerDashboard();return}
+ if(action==="close-admin"){closeAdmin();return}
+ if(action==="close-staff-portal"){closeStaffPortal();return}
  if(action==="submit-seller-application"){submitSellerApplication();return}
  if(action==="submit-seller-kyc"){submitSellerKyc();return}
  if(action==="seller-add-product"){sellerAddProductForm();return}
