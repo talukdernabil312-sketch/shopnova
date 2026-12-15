@@ -65,13 +65,13 @@ begin
   if not private.bazarika_mfa_aal2_when_enrolled() then raise exception 'Verified MFA and AAL2 session required' using errcode='42501'; end if;
   return coalesce((
     with recent_orders as (
-      select o.user_id,o.id,o.created_at,o.payment_method,o.payment_status,o.total_amount,
+      select o.user_id,o.id,o.created_at,o.payment_method,o.payment_status,o.total_amount,o.status,
         count(*) over(partition by o.user_id order by o.created_at range between interval '10 minutes' preceding and current row)::integer orders_in_10m
       from public.orders o where o.created_at>=now()-interval '30 days'
     ),
     order_stats as (
       select user_id,max(orders_in_10m)::integer max_orders_in_10m,
-        count(*) filter(where payment_method='cash_on_delivery' and payment_status in ('unpaid','pending') and total_amount>=50000)::integer high_value_unpaid_cod_orders,
+        count(*) filter(where payment_method='cash_on_delivery' and payment_status in ('unpaid','pending') and status in ('pending','confirmed','processing') and total_amount>=50000)::integer high_value_unpaid_cod_orders,
         max(created_at) latest_order_at from recent_orders group by user_id
     ),
     cancellation_stats as (
