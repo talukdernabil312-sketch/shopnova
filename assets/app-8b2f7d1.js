@@ -374,7 +374,7 @@ async function auth(mode){
  if(bazarikaAuthRequestBusy)return;
  if(!db){msg.textContent="Account service is unavailable. Please refresh and try again.";return}
  if(!email||!/^(?:\S+@\S+\.\S+)$/.test(email)){msg.textContent="Please enter a valid email address.";return}
- if(mode==="signup"&&name.length<2){const wrap=document.getElementById("signupNameWrap");if(wrap)wrap.style.display="block";msg.textContent="Please enter your full name.";return}
+ if(mode==="signup"&&name.length<2){const wrap=document.getElementById("signupNameWrap");if(wrap)wrap.classList.remove("u-hidden");msg.textContent="Please enter your full name.";return}
  if(mode==="signup"&&password.length<10){msg.textContent="For a new account, use a password with at least 10 characters.";return}
  if(mode==="signin"&&password.length<8){msg.textContent="Enter your password (at least 8 characters).";return}
  bazarikaAuthRequestBusy=true;
@@ -395,7 +395,7 @@ async function auth(mode){
   }
   if(mode==="signup"){
    msg.textContent="Account created. Please check your email and spam folder to verify your address before signing in.";
-   const resendButton=document.getElementById("signupResendBtn");if(resendButton)resendButton.style.display="inline-flex";
+   const resendButton=document.getElementById("signupResendBtn");if(resendButton)resendButton.classList.remove("u-hidden");
   }else{
    msg.textContent="Checking your account security requirements…";
   }
@@ -460,7 +460,7 @@ async function markAllNotificationsRead(){
  await refreshNotificationCount();openNotifications();
 }
 function isBazarikaEmailVerified(account=user){return !!(account?.email_confirmed_at||account?.confirmed_at)}
-function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?(isBazarikaEmailVerified()?"Signed in · Email verified":"Signed in · Email not verified"):"Sign in to view your orders and manage your profile.";refreshBazarikaEmailStatus();let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.style.display=user?.app_metadata?.role==="admin"?"inline-flex":"none";refreshStaffPortalVisibility()}
+function refreshAccount(){let el=document.getElementById("accountText");if(el)el.textContent=user?(isBazarikaEmailVerified()?"Signed in · Email verified":"Signed in · Email not verified"):"Sign in to view your orders and manage your profile.";refreshBazarikaEmailStatus();let adminBtn=document.getElementById("adminNavBtn");if(adminBtn)adminBtn.classList.toggle("u-hidden",user?.app_metadata?.role!=="admin");refreshStaffPortalVisibility()}
 async function resendBazarikaEmailVerification(){
  const msg=document.getElementById("emailVerifyMessage");
  if(!db||!user?.email){if(msg)msg.textContent="Please sign in again before requesting verification.";return}
@@ -995,7 +995,7 @@ async function sendCustomerPhoneOtp(){
   }
   bazarikaPendingPhoneChange=phone;
   const wrap=document.getElementById("phoneOtpWrap");
-  if(wrap)wrap.style.display="block";
+  if(wrap)wrap.classList.remove("u-hidden");
   const otp=document.getElementById("profilePhoneOtp");if(otp)otp.value="";
   if(status)status.textContent="Verification code sent. Check your SMS. The number is not verified yet.";
  }catch(error){if(status)status.textContent="SMS verification is unavailable. Please try again later."}
@@ -1193,14 +1193,14 @@ let bazarikaStaffAccess=null;
 async function refreshStaffPortalVisibility(){
  const btn=document.getElementById("staffPortalNavBtn");
  if(!btn)return;
- btn.style.display="none";
+ btn.classList.add("u-hidden");
  bazarikaStaffAccess=null;
  if(!db||!user)return;
  try{
   const {data,error}=await db.rpc("bazarika_my_staff_access");
   if(error)throw error;
   bazarikaStaffAccess=data||null;
-  if(data?.is_owner||data?.role)btn.style.display="inline-flex";
+  if(data?.is_owner||data?.role)btn.classList.remove("u-hidden");
  }catch(error){console.warn("Private staff access check:",error.message)}
 }
 function closeStaffPortal(){document.getElementById("staffPortalPanel")?.classList.add("hidden")}
@@ -1886,9 +1886,9 @@ async function loadSellerStatusHistory(sellerId){
  const rows=Array.isArray(data)?data:[];
  host.innerHTML=rows.length?'<div class="panel"><b>Seller status history</b>'+rows.map(a=>'<div class="notice">'+escapeHTML(a.old_status||'—')+' → <b>'+escapeHTML(a.new_status||'—')+'</b><br><small>'+ (a.changed_at?new Date(a.changed_at).toLocaleString():'—')+' · Actor: '+escapeHTML(a.actor_id||'—')+'</small></div>').join('')+'</div>':'<div class="notice">No status changes have been recorded yet.</div>';
 }
-function filterAdminSellers(){const q=(document.getElementById('adminSellerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminSellerRows tr').forEach(r=>r.style.display=r.dataset.search.includes(q)?'':'none')}
-function filterAdminCustomers(){const q=(document.getElementById('adminCustomerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminCustomerRows tr').forEach(r=>r.style.display=r.dataset.search.includes(q)?'':'none')}
-function filterAdminProducts(){const q=(document.getElementById('adminProductSearch')?.value||'').toLowerCase(),f=document.getElementById('adminProductFilter')?.value||'all';document.querySelectorAll('#adminProductRows tr').forEach(r=>{const okq=r.dataset.search.includes(q),oks=f==='all'||(f==='pending'&&r.dataset.status==='pending')||(f==='active'&&r.dataset.status==='active')||(f==='featured'&&r.dataset.featured==='yes');r.style.display=okq&&oks?'':'none'})}
+function filterAdminSellers(){const q=(document.getElementById('adminSellerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminSellerRows tr').forEach(r=>r.classList.toggle('u-hidden',!r.dataset.search.includes(q)))}
+function filterAdminCustomers(){const q=(document.getElementById('adminCustomerSearch')?.value||'').toLowerCase();document.querySelectorAll('#adminCustomerRows tr').forEach(r=>r.classList.toggle('u-hidden',!r.dataset.search.includes(q)))}
+function filterAdminProducts(){const q=(document.getElementById('adminProductSearch')?.value||'').toLowerCase(),f=document.getElementById('adminProductFilter')?.value||'all';document.querySelectorAll('#adminProductRows tr').forEach(r=>{const okq=r.dataset.search.includes(q),oks=f==='all'||(f==='pending'&&r.dataset.status==='pending')||(f==='active'&&r.dataset.status==='active')||(f==='featured'&&r.dataset.featured==='yes');r.classList.toggle('u-hidden',!(okq&&oks))})}
 async function moderateBazarikaProduct(id,changes){if(changes.is_active===true&&!confirm('Approve and publish this product listing? Please confirm the product details and image are appropriate.'))return;if(changes.is_active===false&&!confirm('Hide this listing and remove its featured status?'))return;const {error}=await db.from('products').update({...changes,updated_at:new Date().toISOString()}).eq('id',id);if(error){alert('Product moderation failed: '+error.message);return}toast('Product listing updated');await adminTab('products')}
 async function reviewSeller(id,status){if(status==='suspended'&&!confirm('Suspend this seller?'))return;const {error}=await db.from('shopnova_sellers').update({status,updated_at:new Date().toISOString()}).eq('user_id',id);if(error){alert('Seller status update failed: '+error.message);return}toast('Seller status: '+status);await adminTab('sellers')}
 async function updateOrder(id){
@@ -1906,7 +1906,7 @@ function filterAdminOrders(){
  const q=(document.getElementById("adminOrderSearch")?.value||"").trim().toLowerCase();
  const status=document.getElementById("adminOrderFilter")?.value||"";
  document.querySelectorAll("#adminOrderRows tr").forEach(row=>{
-  row.style.display=(!q||row.dataset.search.includes(q))&&(!status||row.dataset.status===status)?"":"none";
+  row.classList.toggle("u-hidden",!((!q||row.dataset.search.includes(q))&&(!status||row.dataset.status===status)));
  });
 }
 async function addProductForm(){const {data:cats,error}=await db.from("categories").select("id,name").eq("is_active",true).order("sort_order");if(error){alert(error.message);return}modal(`<h2>Add product</h2><div class="field"><label>Product name</label><input id="pName"></div><div class="field"><label>Category</label><select id="pCat">${(cats||[]).map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("")}</select></div><div class="row"><div class="field"><label>Price (BDT)</label><input id="pPrice" type="number" min="1"></div><div class="field"><label>Stock</label><input id="pStock" type="number" min="0" value="1"></div></div><div class="field"><label>Product image (optional, JPG/PNG/WEBP/AVIF, max 5 MB)</label><input id="pImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div><div class="field"><label>Or image URL (optional)</label><input id="pImage" type="url"></div><div class="field"><label>Description</label><textarea id="pDesc"></textarea></div><button class="primary" data-action="save-product">Save product</button>`);}
@@ -1928,7 +1928,7 @@ async function submitSupportTicket(){
  if(!data?.success){alert("Support ticket could not be created.");return}
  toast("Support ticket submitted");await openSupport();
 }
-function filterAdminSupport(){const q=(document.getElementById('adminSupportSearch')?.value||'').trim().toLowerCase(),status=document.getElementById('adminSupportFilter')?.value||'all';document.querySelectorAll('#adminSupportRows tr').forEach(r=>{r.style.display=r.dataset.search.includes(q)&&(status==='all'||r.dataset.status===status)?'':'none'});}
+function filterAdminSupport(){const q=(document.getElementById('adminSupportSearch')?.value||'').trim().toLowerCase(),status=document.getElementById('adminSupportFilter')?.value||'all';document.querySelectorAll('#adminSupportRows tr').forEach(r=>{r.classList.toggle('u-hidden',!(r.dataset.search.includes(q)&&(status==='all'||r.dataset.status===status)))});}
 async function reviewSupportTicket(id,status){
  const input=document.getElementById("supportReply-"+id),reply=input?.value.trim()||"";
  if(reply.length>3000){alert("Reply must be 3,000 characters or fewer.");return}
@@ -2349,7 +2349,7 @@ async function sellerDashboard(){
 function sellerPayoutForm(maximum){
  modal(`<h2>Request payout</h2><p class="muted">Available balance: ${money(maximum)}</p><div class="field"><label>Amount (BDT)</label><input id="payAmount" type="number" min="1" max="${maximum}" step="0.01"></div><div class="field"><label>Payout method</label><select id="payMethod"><option value="bKash">bKash</option><option value="Nagad">Nagad</option><option value="Bank transfer">Bank transfer</option></select></div><div class="field"><label>Account number</label><input id="payAccount" maxlength="100" placeholder="Your wallet / bank account"></div><div class="notice">Submitting a request does not send money automatically. Admin must review and mark it paid.</div><button class="primary" data-action="submit-seller-payout" data-maximum="${maximum}"Submit request</button>`);
 }
-function filterSellerOrders(){const q=(document.getElementById("sellerOrderSearch")?.value||"").trim().toLowerCase();document.querySelectorAll("#sellerOrderRows tr[data-search]").forEach(row=>{row.style.display=row.dataset.search.includes(q)?"":"none"});}
+function filterSellerOrders(){const q=(document.getElementById("sellerOrderSearch")?.value||"").trim().toLowerCase();document.querySelectorAll("#sellerOrderRows tr[data-search]").forEach(row=>{row.classList.toggle("u-hidden",!row.dataset.search.includes(q))});}
 async function updateSellerFulfillment(orderItemId){
  const status=document.getElementById('fulfillmentStatus-'+orderItemId)?.value;
  const note=document.getElementById('fulfillmentNote-'+orderItemId)?.value.trim()||'';
@@ -2856,14 +2856,14 @@ init();
   return "general";
  }
  function handoff(){if(typeof user!=="undefined"&&user&&typeof openSupportForm==="function"){add("Opening your private A.R.T BAZAR support ticket form…","bot");openSupportForm();}else if(typeof openAuth==="function"){add("Please sign in first. Your support request will then be linked to your account.","bot");openAuth();}else add("Please sign in and open Customer support to create a private ticket.","bot");}
- function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);const wait=typing();window.setTimeout(()=>{wait.remove();add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.addEventListener("click",handoff);messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}},360)}
+ function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);const wait=typing();window.setTimeout(()=>{wait.remove();add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.className="artbot-action-btn";b.addEventListener("click",handoff);messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}},360)}
  root.querySelector("#artBotVoice").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add("Voice input is not supported in this browser. You can type your message instead.","bot");return}const rec=new SR();rec.lang=banglaMode?"bn-BD":"en-US";rec.interimResults=false;rec.addEventListener("result",e=>{input.value=e.results[0][0].transcript;input.focus()},{once:true});rec.addEventListener("error",()=>add("Voice input could not start. Please type your message.","bot"),{once:true});rec.start()});
  root.querySelector("#artBotSpeak").addEventListener("click",e=>{speakReplies=!speakReplies;e.currentTarget.textContent=speakReplies?"🔊 Read replies: On":"🔊 Read replies: Off";e.currentTarget.setAttribute("aria-pressed",String(speakReplies));if(!speakReplies&&"speechSynthesis"in window)window.speechSynthesis.cancel()});
  root.querySelector("#artBotLanguage").addEventListener("click",()=>{banglaMode=!banglaMode;add(banglaMode?"বাংলা সহায়তা চালু হয়েছে। কী বিষয়ে সাহায্য লাগবে?":"English help is now active. How can I help?","bot")});
  root.querySelector("#artBotToggle").addEventListener("click",open);
  root.querySelector("#artBotClose").addEventListener("click",()=>panel.classList.remove("open"));
  root.querySelector("#artBotForm").addEventListener("submit",e=>{e.preventDefault();send(input.value);input.value=""});
- root.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.q;add(b.textContent,"user");add(answer(key),"bot");if(key==="human"){const c=document.createElement("button");c.type="button";c.textContent="Create support ticket →";c.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";c.data-action="refresh-owner-payment-reconciliation"<h3>Payment Gateway Reconciliation</h3><p class="muted">Owner-only checks for stale sessions, successful-payment/order mismatches and orphan payment records. No customer contact or credential data is displayed.</p><div class="notice">Loading payment reconciliation…</div></section>');
+ root.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.q;add(b.textContent,"user");add(answer(key),"bot");if(key==="human"){const c=document.createElement("button");c.type="button";c.textContent="Create support ticket →";c.className="artbot-action-btn";c.data-action="refresh-owner-payment-reconciliation"<h3>Payment Gateway Reconciliation</h3><p class="muted">Owner-only checks for stale sessions, successful-payment/order mismatches and orphan payment records. No customer contact or credential data is displayed.</p><div class="notice">Loading payment reconciliation…</div></section>');
  const panel=document.getElementById('ownerPaymentReconciliation');if(!panel)return;
  const {data,error}=await db.rpc('bazarika_owner_payment_reconciliation');
  if(error){panel.innerHTML='<h3>Payment Gateway Reconciliation</h3><div class="notice danger">Could not load protected payment checks. Verify Owner MFA and retry.</div>';return}
