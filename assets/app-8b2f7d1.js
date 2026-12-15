@@ -2569,7 +2569,7 @@ async function uploadBazarikaProductImage(inputId){
  const {data:pub}=db.storage.from("shopnova-products").getPublicUrl(data.path);
  return pub.publicUrl;
 }
-function toast(s){let t=document.createElement("div");t.textContent=s;t.style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172033;color:white;padding:12px 18px;border-radius:10px;z-index:50";document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+function toast(s){let t=document.createElement("div");t.textContent=s;t.className="art-toast";document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
 
 const BAZARIKA_LANG_KEY="bazarika_language";
 const BAZARIKA_TRANSLATIONS={
@@ -2789,35 +2789,7 @@ init();
 /* A.R.T BAZAR Smart Assistant — guided support widget (FAQ + secure human handoff). */
 (function initArtSmartAssistant(){
  if(document.getElementById("artSmartAssistant"))return;
- const style=document.createElement("style");
- style.textContent=`
- #artSmartAssistant{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9998;font-family:inherit}
- #artBotToggle{width:58px;height:58px;border:0;border-radius:50%;background:linear-gradient(145deg,#182b55,#3567bd);color:#fff;box-shadow:0 10px 30px #142b5540;display:grid;place-items:center;font-size:25px;cursor:pointer}
- #artBotPanel{display:none;position:absolute;right:0;bottom:70px;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 115px));background:var(--card,#fff);color:var(--text,#172033);border:1px solid var(--border,#dce2eb);border-radius:20px;box-shadow:0 18px 60px #07152b38;overflow:hidden;flex-direction:column}
- #artBotPanel.open{display:flex}
- #artBotHead{padding:15px 16px;background:linear-gradient(120deg,#17294f,#3567bd);color:white;display:flex;align-items:center;gap:10px}
- #artBotAvatar{width:38px;height:38px;border-radius:13px;background:#ffffff24;display:grid;place-items:center;font-size:21px}
- #artBotHead small{display:block;opacity:.8;font-size:11px;margin-top:2px}
- #artBotClose{margin-left:auto;border:0;background:#ffffff20;color:white;border-radius:10px;padding:7px 10px;cursor:pointer}
- #artBotMessages{padding:14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px;background:var(--bg,#f6f8fc)}
- .art-bot-msg{max-width:88%;padding:11px 13px;border-radius:15px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
- .art-bot-msg.bot{background:var(--card,#fff);border:1px solid var(--border,#e0e5ed);border-top-left-radius:5px;align-self:flex-start}
- .art-bot-msg.user{background:#2856a5;color:white;border-top-right-radius:5px;align-self:flex-end}
- #artBotQuick{display:flex;flex-wrap:wrap;gap:7px;padding:0 13px 10px;background:var(--bg,#f6f8fc)}
- #artBotQuick button{border:1px solid var(--border,#dce2eb);background:var(--card,#fff);border-radius:20px;padding:7px 10px;font-size:11px;cursor:pointer;color:inherit}
- #artBotForm{display:flex;gap:8px;padding:11px 12px;border-top:1px solid var(--border,#e0e5ed);background:var(--card,#fff)}
- #artBotInput{min-width:0;flex:1;border:1px solid var(--border,#dce2eb);border-radius:12px;padding:11px;font:inherit;font-size:14px}
- #artBotSend{border:0;border-radius:12px;background:#2856a5;color:white;padding:0 15px;font-weight:700}
- #artBotTools{display:flex;gap:6px;padding:0 12px 8px;background:var(--bg,#f6f8fc)}
- #artBotTools button{border:1px solid var(--border,#dce2eb);background:var(--card,#fff);border-radius:10px;padding:6px 9px;font-size:11px;color:inherit}
- .art-bot-typing{display:flex;gap:4px;align-items:center}
- .art-bot-typing i{width:6px;height:6px;border-radius:50%;background:#6d82a5;animation:artBotPulse 1s infinite ease-in-out}
- .art-bot-typing i:nth-child(2){animation-delay:.15s}.art-bot-typing i:nth-child(3){animation-delay:.3s}
- @keyframes artBotPulse{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
- @media(prefers-reduced-motion:reduce){.art-bot-typing i{animation:none}}
- @media(max-width:480px){#artSmartAssistant{right:13px;bottom:calc(13px + env(safe-area-inset-bottom))}#artBotPanel{right:-5px;width:calc(100vw - 26px);height:min(590px,calc(100dvh - 100px))}}
- `;
- document.head.appendChild(style);
+ 
  const root=document.createElement("div");root.id="artSmartAssistant";
  root.innerHTML='<section id="artBotPanel" aria-label="A.R.T BAZAR Smart Assistant" aria-live="polite"><header id="artBotHead"><div id="artBotAvatar">✦</div><div><b>A.R.T BAZAR Smart Assistant</b><small><span class="u-status-dot">●</span> Automated help · Human support available</small></div><button id="artBotClose" type="button" aria-label="Close assistant">×</button></header><div id="artBotMessages"></div><div id="artBotQuick"><button type="button" data-q="order">📦 Order help</button><button type="button" data-q="payment">💳 Payment</button><button type="button" data-q="refund">↩ Refund</button><button type="button" data-q="seller">🏪 Become a seller</button><button type="button" data-q="account">🔐 Account</button><button type="button" data-q="human">👤 Talk to support</button></div><div id="artBotTools"><button type="button" id="artBotVoice" aria-label="Voice input">🎙 Voice</button><button type="button" id="artBotSpeak" aria-pressed="false">🔊 Read replies: Off</button><button type="button" id="artBotLanguage">বাংলা / English</button></div><form id="artBotForm"><input id="artBotInput" maxlength="500" autocomplete="off" placeholder="Ask A.R.T BAZAR anything…" aria-label="Message the assistant"><button id="artBotSend" type="submit">Send</button></form></section><button id="artBotToggle" type="button" aria-label="Open A.R.T BAZAR Smart Assistant" title="A.R.T BAZAR Smart Assistant">✦</button>';
  document.body.appendChild(root);
