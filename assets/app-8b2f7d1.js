@@ -1944,8 +1944,10 @@ async function reviewSupportTicket(id,status){
 async function openProductReviews(productId){
  const {data,error}=await db.from("shopnova_product_reviews").select("rating,review_text,created_at,admin_reply").eq("product_id",productId).eq("status","published").order("created_at",{ascending:false}).limit(30);
  if(error){alert("Reviews could not be loaded: "+error.message);return}
- const avg=data?.length?(data.reduce((n,r)=>n+Number(r.rating),0)/data.length).toFixed(1):"—";
- modal('<h2>Product reviews</h2><p><b>'+avg+' / 5</b> · '+(data?.length||0)+' published reviews</p>'+(data||[]).map(r=>'<div class="panel"><b>'+('★'.repeat(r.rating))+'</b><p>'+escapeHTML(r.review_text)+'</p>'+(r.admin_reply?'<div class="notice">A.R.T BAZAR reply: '+escapeHTML(r.admin_reply)+'</div>':'')+'<small class="muted">'+new Date(r.created_at).toLocaleDateString()+'</small></div>').join('')||'<p class="empty">No published reviews yet.</p>');
+ const reviews=Array.isArray(data)?data:[];
+ const avg=reviews.length?(reviews.reduce((n,r)=>n+Number(r.rating),0)/reviews.length).toFixed(1):"—";
+ const content=reviews.length?reviews.map(r=>'<div class="panel"><b>'+('★'.repeat(Number(r.rating)||0))+'</b><p>'+escapeHTML(r.review_text||"")+'</p>'+(r.admin_reply?'<div class="notice">A.R.T BAZAR reply: '+escapeHTML(r.admin_reply)+'</div>':'')+'<small class="muted">'+new Date(r.created_at).toLocaleDateString()+'</small></div>').join(''):'<p class="empty">No published reviews yet.</p>';
+ modal('<h2>Product reviews</h2><p><b>'+avg+' / 5</b> · '+reviews.length+' most recent published reviews</p>'+content);
 }
 function openReviewForm(orderItemId,productId){
  modal('<h2>Write a product review</h2><p class="muted">Only reviews from delivered purchases are accepted. Your review will be published after moderation.</p><div class="field"><label>Rating</label><select id="reviewRating"><option value="5">★★★★★ — Excellent</option><option value="4">★★★★ — Good</option><option value="3">★★★ — Average</option><option value="2">★★ — Poor</option><option value="1">★ — Very poor</option></select></div><div class="field"><label>Your review</label><textarea id="reviewText" maxlength="1200" rows="5" placeholder="Share your experience (at least 5 characters)"></textarea></div><button class="primary" type="button" data-action="submit-product-review" data-order-item-id="'+escapeHTML(orderItemId)+'">Submit review</button>');
