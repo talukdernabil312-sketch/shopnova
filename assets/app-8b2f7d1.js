@@ -1473,19 +1473,25 @@ async function adminTab(which,existing){
  let body=document.getElementById('adminTabBody');
  if(which==='staff'){await renderOwnerStaffManagement();return;}
  if(which==='risk'){
-  body.innerHTML='<h3>Owner Risk Overview</h3><p class="muted">Live operational risk counters. Open a related dashboard tab to review and resolve individual cases. Counts are read using the current Owner session and database permissions.</p><button class="navbtn" onclick="adminTab(\'risk\')">Refresh risk overview</button><div id="ownerRiskStats" class="adminstats"><div class="notice">Loading risk indicators…</div></div>';
+  body.innerHTML='<h3>Owner Control Center</h3><p class="muted">Live review queues for marketplace operations, complaints, returns and trust investigations. Counts are indicators only—not proof of wrongdoing.</p><button class="navbtn" onclick="adminTab(\'risk\')">Refresh control center</button><div id="ownerRiskStats" class="adminstats"><div class="notice">Loading protected review queues…</div></div><div class="panel"><h4>Investigation queue</h4><p class="muted">Identity matches and other verified signals require human review. No automatic suspension from a signal alone.</p><button class="primary" onclick="adminTab(\'security\')">Open Security & Fraud</button> <button class="navbtn" onclick="adminTab(\'reports\')">Review product reports</button> <button class="navbtn" onclick="adminTab(\'returns\')">Review returns</button> <button class="navbtn" onclick="adminTab(\'customerDisputes\')">Review delivery disputes</button> <button class="navbtn" onclick="adminTab(\'support\')">Open support tickets</button></div>';
   const host=document.getElementById('ownerRiskStats');
   const count=async(q)=>{const {count,error}=await q;if(error)throw error;return Number(count||0)};
   try{
-   const [pendingSellers,suspendedSellers,awaitingProducts,publishedProducts,openReports]=await Promise.all([
+   const [pendingSellers,suspendedSellers,awaitingProducts,publishedProducts,openReports,activeReturns,deliveryDisputes,openTickets,openCases,pendingKyc]=await Promise.all([
     count(db.from('shopnova_sellers').select('user_id',{count:'exact',head:true}).eq('status','pending')),
     count(db.from('shopnova_sellers').select('user_id',{count:'exact',head:true}).eq('status','suspended')),
     count(db.from('products').select('id',{count:'exact',head:true}).eq('is_active',false)),
     count(db.from('products').select('id',{count:'exact',head:true}).eq('is_active',true)),
-    count(db.from('shopnova_product_reports').select('id',{count:'exact',head:true}).not('status','in','("resolved","rejected")'))
+    count(db.from('shopnova_product_reports').select('id',{count:'exact',head:true}).not('status','in','("resolved","rejected")')),
+    count(db.from('shopnova_return_requests').select('id',{count:'exact',head:true}).in('status',['requested','approved','received'])),
+    count(db.from('orders').select('id',{count:'exact',head:true}).eq('customer_delivery_status','disputed')),
+    count(db.from('shopnova_support_tickets').select('id',{count:'exact',head:true}).not('status','in','("resolved","closed")')),
+    db.rpc('bazarika_owner_list_fraud_cases',{p_limit:200}).then(({data,error})=>{if(error)throw error;return (Array.isArray(data)?data:[]).filter(x=>['open','under_review'].includes(x.status)).length}),
+    count(db.from('shopnova_seller_kyc').select('id',{count:'exact',head:true}).eq('status','pending'))
    ]);
-   host.innerHTML='<div class="stat"><span class="muted">Pending sellers</span><b>'+pendingSellers+'</b></div><div class="stat"><span class="muted">Suspended sellers</span><b>'+suspendedSellers+'</b></div><div class="stat"><span class="muted">Products awaiting approval</span><b>'+awaitingProducts+'</b></div><div class="stat"><span class="muted">Published products</span><b>'+publishedProducts+'</b></div><div class="stat"><span class="muted">Unresolved product reports</span><b>'+openReports+'</b></div><div class="stat"><span class="muted">Review needed</span><b>'+(pendingSellers+awaitingProducts+openReports)+'</b></div><div class="notice" style="grid-column:1/-1">A high count is a review queue indicator, not proof of fraud. Verify each case before restricting an account or listing.</div>';
-  }catch(e){host.innerHTML='<div class="notice danger">Risk overview could not load: '+escapeHTML(e.message||'Owner access required')+'</div>'}
+   const totalQueue=pendingSellers+awaitingProducts+openReports+activeReturns+deliveryDisputes+openTickets+openCases+pendingKyc;
+   host.innerHTML='<div class="stat"><span class="muted">Pending seller applications</span><b>'+pendingSellers+'</b></div><div class="stat"><span class="muted">Pending KYC reviews</span><b>'+pendingKyc+'</b></div><div class="stat"><span class="muted">Suspended sellers</span><b>'+suspendedSellers+'</b></div><div class="stat"><span class="muted">Products awaiting approval</span><b>'+awaitingProducts+'</b></div><div class="stat"><span class="muted">Published products</span><b>'+publishedProducts+'</b></div><div class="stat"><span class="muted">Unresolved product reports</span><b>'+openReports+'</b></div><div class="stat"><span class="muted">Active return requests</span><b>'+activeReturns+'</b></div><div class="stat"><span class="muted">Delivery disputes</span><b>'+deliveryDisputes+'</b></div><div class="stat"><span class="muted">Open support tickets</span><b>'+openTickets+'</b></div><div class="stat"><span class="muted">Open fraud investigations</span><b>'+openCases+'</b></div><div class="stat"><span class="muted">Total review queue</span><b>'+totalQueue+'</b></div><div class="notice" style="grid-column:1/-1">A queue count is a workload indicator, not a finding of fraud. Review original evidence and record a reason before taking action. Identity fingerprints and raw NID data are never displayed here.</div>';
+  }catch(e){host.innerHTML='<div class="notice danger">Control center could not load all protected queues: '+escapeHTML(e.message||'Owner access required')+'. Complete Owner MFA/AAL2 and refresh.</div>'}
   return;
  }
  if(which==='audit'){
