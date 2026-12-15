@@ -1,4 +1,4 @@
-const CACHE="art-bazar-shell-v103";
+const CACHE="art-bazar-shell-v104";
 const STATIC_ASSETS=["/","/policies.html","/robots.txt","/sitemap.xml","/manifest.webmanifest","/icon.svg","/assets/app-5f32f45.css","/assets/art-market.css","/logo.svg","/assets/app-seller-onboarding-atomic.js"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC_ASSETS)));self.skipWaiting()});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))));self.clients.claim()});
