@@ -286,7 +286,7 @@ function closeModal(){document.getElementById("modalBack").classList.add("hidden
 function openCart(){
  let total=cart.reduce((a,x)=>a+x.price*x.qty,0);
  const lines=cart.map(x=>'<article class="cartline"><div class="cartline-info"><b>'+escapeHTML(x.name)+'</b><div class="muted">'+money(x.price)+' each</div><div class="cartline-controls"><button class="navbtn" aria-label="Decrease quantity of '+escapeHTML(x.name)+'" data-action="change-qty" data-id="'+escapeHTML(x.id)+'" data-delta="-1">−</button><span class="cart-quantity">'+x.qty+'</span><button class="navbtn" aria-label="Increase quantity of '+escapeHTML(x.name)+'" data-action="change-qty" data-id="'+escapeHTML(x.id)+'" data-delta="1">+</button></div></div><div class="cartline-total"><b>'+money(x.price*x.qty)+'</b></div></article>').join("");
- modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" onclick="closeModal();document.getElementById(\'products\')?.scrollIntoView({behavior:\'smooth\'})">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' data-action="checkout">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
+ modal('<div class="art-modal-heading"><span class="art-modal-icon">▣</span><div><h2>Your shopping cart</h2><p>Everything you picked, all together.</p></div></div>'+(cart.length?'<div class="cart-items-list">'+lines+'</div>':'<div class="empty cart-empty"><div style="font-size:42px">🛍️</div><h3>Your cart is empty</h3><p>Explore products and add something you love.</p><button class="primary" data-action="close-modal-scroll-products">Explore products</button></div>')+'<div class="cart-summary"><span>Subtotal</span><strong>'+money(total)+'</strong></div><p class="cart-summary-note">Delivery charges, if applicable, are shown during checkout.</p><button class="primary cart-checkout-btn" '+(cart.length?"":"disabled")+' data-action="checkout">Proceed to secure checkout <span aria-hidden="true">→</span></button>');
 }
 function changeQty(id,d){let x=cart.find(a=>String(a.id)===String(id));if(x){x.qty+=d;if(x.qty<=0)cart=cart.filter(a=>a!==x);saveCart();openCart()}}
 function openAuth(){
@@ -294,7 +294,7 @@ function openAuth(){
  <div class="field" id="signupNameWrap" style="display:none"><label>Full name</label><input id="authFullName" type="text" maxlength="120" autocomplete="name" placeholder="Enter your full name"></div>
  <div class="field"><label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
  <div class="field"><label>Password</label><input id="authPass" type="password" autocomplete="current-password" placeholder="Enter your password (new accounts: 10+ characters)"></div>
- <div class="row"><button class="primary" onclick="auth('signin')">Sign in</button><button class="navbtn" onclick="auth('signup')">Create account</button></div>
+ <div class="row"><button class="primary" data-action="auth" data-auth-mode="signin">Sign in</button><button class="navbtn" data-action="auth" data-auth-mode="signup">Create account</button></div>
  <button class="navbtn" style="margin-top:10px" data-action="password-recovery">Forgot password?</button>
  <button class="navbtn" id="signupResendBtn" style="display:none;margin-top:8px" data-action="resend-verification">Resend verification email</button>
  <div id="authMsg" class="muted" role="status" aria-live="polite" style="margin-top:12px"></div>`);
@@ -2698,6 +2698,7 @@ document.addEventListener("click",event=>{
  if(action==="save-recovered-password"){saveRecoveredPassword();return}
  if(action==="customer-orders"){customerOrders();return}
  if(action==="close-modal"){closeModal();return}
+ if(action==="close-modal-scroll-products"){closeModal();document.getElementById("products")?.scrollIntoView({behavior:"smooth"});return}
  if(action==="change-qty"&&button.dataset.id){changeQty(button.dataset.id,Number(button.dataset.delta)||0);return}
  if(action==="checkout"){checkout();return}
  if(action==="auth"&&button.dataset.authMode){auth(button.dataset.authMode);return}
