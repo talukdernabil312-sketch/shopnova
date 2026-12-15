@@ -1472,7 +1472,7 @@ async function renderOwnerStaffManagement(){
  if(!host)return;
  if(error){host.innerHTML='<div class="notice danger">Staff list blocked. Complete Owner MFA/AAL2 and try again.</div>';return}
  const rows=Array.isArray(data)?data:[];
- host.innerHTML=rows.length?rows.map(s=>'<div class="panel"><b>'+escapeHTML(s.full_name||s.email||'Staff account')+'</b><div class="muted">'+escapeHTML(s.email||'')+' · '+escapeHTML(s.role_key||'')+' · '+(s.is_active?'Active':'Inactive')+'</div><div class="muted">Assigned: '+(s.assigned_at?new Date(s.assigned_at).toLocaleString():'—')+'</div>'+(s.is_active?''<button class="navbtn" data-action="revoke-owner-staff" data-user-id="'+safeJsArg(s.user_id)+'">Revoke access</button>'':'')+'</div>').join(''):'<div class="empty">No staff members assigned yet.</div>';
+ host.innerHTML=rows.length?rows.map(s=>'<div class="panel"><b>'+escapeHTML(s.full_name||s.email||'Staff account')+'</b><div class="muted">'+escapeHTML(s.email||'')+' · '+escapeHTML(s.role_key||'')+' · '+(s.is_active?'Active':'Inactive')+'</div><div class="muted">Assigned: '+(s.assigned_at?new Date(s.assigned_at).toLocaleString():'—')+'</div>'+(s.is_active?'<button class="navbtn" data-action="revoke-owner-staff" data-user-id="'+safeJsArg(s.user_id)+'">Revoke access</button>':'')+'</div>').join(''):'<div class="empty">No staff members assigned yet.</div>';
 }
 async function lookupOwnerStaffAccount(){
  const email=(document.getElementById('staffLookupEmail')?.value||'').trim();
@@ -1484,7 +1484,7 @@ async function lookupOwnerStaffAccount(){
  if(error){host.innerHTML='<div class="notice danger">Account lookup blocked. Owner MFA/AAL2 is required.</div>';return}
  if(!data||!data.found){host.innerHTML='<div class="notice">No account found. The person must register an A.R.T BAZAR account before staff access can be assigned.</div>';return}
  const roles=[['customer_support','Customer Support'],['finance_manager','Finance Manager'],['marketplace_admin','Marketplace Admin'],['moderator','Moderator'],['operations_manager','Operations Manager'],['product_moderator','Product Moderator'],['seller_manager','Seller Manager'],['support_staff','Support Staff']];
- host.innerHTML='<div class="notice">Found: <b>'+escapeHTML(data.full_name||data.email)+'</b> · '+escapeHTML(data.email)+'</div><label for="staffRoleChoice">Assign role</label><select id="staffRoleChoice">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join('')+'</select>'<button class="primary" data-action="assign-owner-staff" data-user-id="'+safeJsArg(data.user_id)+'">Assign role</button>'';
+ host.innerHTML='<div class="notice">Found: <b>'+escapeHTML(data.full_name||data.email)+'</b> · '+escapeHTML(data.email)+'</div><label for="staffRoleChoice">Assign role</label><select id="staffRoleChoice">'+roles.map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join('')+'</select><button class="primary" data-action="assign-owner-staff" data-user-id="'+safeJsArg(data.user_id)+'">Assign role</button>';
 }
 async function assignOwnerStaffRole(userId){
  const role=document.getElementById('staffRoleChoice')?.value;
