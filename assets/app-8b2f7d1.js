@@ -183,12 +183,16 @@ async function openSellerStorefront(sellerId){
  sellerStoreId=String(sellerId);sellerStorePage=0;sellerStoreProducts=[];sellerStoreInfo=null;
  const token=++sellerStoreToken;
  modal('<div class="seller-store-heading"><span class="seller-store-mark">A</span><div><h2>Seller storefront</h2><p class="muted">Loading verified store information…</p></div></div>');
- const {data,error}=await db.rpc("bazarika_public_seller_store",{p_seller_id:sellerId});
+ const [{data,error},{data:reputationData,error:reputationError}]=await Promise.all([
+  db.rpc("bazarika_public_seller_store",{p_seller_id:sellerId}),
+  db.rpc("bazarika_public_seller_reputation",{p_seller_id:sellerId})
+ ]);
  if(token!==sellerStoreToken)return;
  if(error){modal('<h2>Seller storefront unavailable</h2><p class="muted">Store information could not be loaded. Please try again.</p>');console.error("Public seller lookup failed:",error.message);return}
+ if(reputationError)console.warn("Seller reputation could not be loaded:",reputationError.message);
  const seller=Array.isArray(data)?data[0]:data;
  if(!seller){modal('<h2>Seller storefront unavailable</h2><p class="muted">This seller is not currently approved or the store is unavailable.</p>');return}
- sellerStoreInfo=seller;
+ sellerStoreInfo={...seller,reputation:reputationData||null};
  await loadSellerStoreProducts(sellerStoreId,0,false,token);
 }
 async function loadSellerStoreProducts(sellerId,page=0,append=false,ownerToken=sellerStoreToken){
@@ -200,7 +204,7 @@ async function loadSellerStoreProducts(sellerId,page=0,append=false,ownerToken=s
  sellerStoreProducts=append?sellerStoreProducts.concat(rows):rows;sellerStorePage=page;
  const cards=sellerStoreProducts.map(p=>'<article class="card"><div class="photo">'+(p.image_url?'<img decoding="async" src="'+escapeHTML(p.image_url)+'" alt="'+escapeHTML(p.name)+'" loading="lazy" style="width:100%;height:100%;object-fit:cover">':escapeHTML(p.emoji||"📦"))+'</div><div class="pbody"><p class="pname">'+escapeHTML(p.name)+'</p><div class="price">'+money(p.price)+'</div><div class="muted" style="font-size:12px">'+(Number(p.stock)>0?"In stock":"Out of stock")+'</div><button class="navbtn" data-product="'+escapeHTML(p.id)+'" onclick="openProductDetails(this.dataset.product)">View details</button><button class="add" '+(Number(p.stock)<=0?'disabled':'')+' data-product="'+escapeHTML(p.id)+'" onclick="addCart(this.dataset.product)">Add to cart</button></div></article>').join("");
  const remaining=Number(count||0)-sellerStoreProducts.length;
- modal('<div class="seller-store-heading"><span class="seller-store-mark">A</span><div><h2>'+escapeHTML(sellerStoreInfo.store_name||"A.R.T BAZAR Seller")+'</h2><p>Verified A.R.T BAZAR seller · '+Number(count||0)+' published product(s)</p></div></div>'+(sellerStoreInfo.description?'<p class="muted">'+escapeHTML(sellerStoreInfo.description)+'</p>':'')+(cards?'<div class="grid">'+cards+'</div>':'<div class="empty">This seller has no published products yet.</div>')+(remaining>0?'<button class="navbtn" style="width:100%;margin-top:14px" onclick="loadSellerStoreProducts(\''+escapeHTML(sellerId)+'\','+(page+1)+',true)">Load more products · '+remaining+' remaining</button>':''));
+ modal('<div class="seller-store-heading"><span class="seller-store-mark">A</span><div><h2>'+escapeHTML(sellerStoreInfo.store_name||"A.R.T BAZAR Seller")+'</h2><p>Verified A.R.T BAZAR seller · '+Number(count||0)+' published product(s)</p></div></div>'+(sellerStoreInfo.reputation?'<div class="notice"><b>Seller trust & reputation</b><p>'+(sellerStoreInfo.reputation.average_rating===null?'Not enough verified reviews yet':Number(sellerStoreInfo.reputation.average_rating).toFixed(2)+'/5 from '+Number(sellerStoreInfo.reputation.verified_review_count)+' verified reviews')+' · '+(sellerStoreInfo.reputation.completion_rate===null?'Order history building':Number(sellerStoreInfo.reputation.completion_rate)+'% order completion')+' · '+(sellerStoreInfo.reputation.reputation_score===null?'Reputation score building':Number(sellerStoreInfo.reputation.reputation_score)+'/100')+'</p><small class="muted">Based on verified order activity from the last 90 days. Small samples are not scored.</small></div>':'<div class="notice">Seller reputation is building; verified order history is not yet sufficient.</div>')+(sellerStoreInfo.description?'<p class="muted">'+escapeHTML(sellerStoreInfo.description)+'</p>':'')+(cards?'<div class="grid">'+cards+'</div>':'<div class="empty">This seller has no published products yet.</div>')+(remaining>0?'<button class="navbtn" style="width:100%;margin-top:14px" onclick="loadSellerStoreProducts(\''+escapeHTML(sellerId)+'\','+(page+1)+',true)">Load more products · '+remaining+' remaining</button>':''));
 }
 
 let bazarikaCartSyncQueue=Promise.resolve();
