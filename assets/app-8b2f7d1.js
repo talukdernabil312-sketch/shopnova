@@ -500,28 +500,28 @@ async function openCustomerAccount(){
  <button class="navbtn" id="phoneOtpSendBtn" data-action="send-customer-phone-otp">Send phone verification code</button>
  <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter SMS code"></div><button class="primary" id="phoneOtpVerifyBtn" data-action="verify-customer-phone-otp">Verify phone</button></div>
  <button class="primary" style="margin-top:10px" data-action="save-customer-profile">Save profile details</button>
- <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" onclick="loadMyLoginHistory()">Login history</button></div>
+ <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" data-action="load-login-history">Login history</button></div>
  <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
- <div class="section-head"><div><h3>Profile change history</h3><div class="muted">Recent changes to your name and verified phone number</div></div><button class="navbtn" onclick="loadMyProfileHistory()">View history</button></div><div id="myProfileHistory" class="panel muted">Select View history to see profile changes.</div>
- <div class="section-head"><div><h2>Account Security Center</h2><div class="muted">Review your account protection, recent security alerts and active sign-in sessions</div></div><button class="navbtn" onclick="loadAccountSecurityCenter()">Refresh</button></div>
+ <div class="section-head"><div><h3>Profile change history</h3><div class="muted">Recent changes to your name and verified phone number</div></div><button class="navbtn" data-action="load-profile-history">View history</button></div><div id="myProfileHistory" class="panel muted">Select View history to see profile changes.</div>
+ <div class="section-head"><div><h2>Account Security Center</h2><div class="muted">Review your account protection, recent security alerts and active sign-in sessions</div></div><button class="navbtn" data-action="load-account-security">Refresh</button></div>
  <div id="accountSecurityCenter" class="panel muted">Loading account security status…</div>
- <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 16px"><button class="navbtn" onclick="loadMyLoginHistory()">View login history</button><button class="navbtn" onclick="loadMyDevices()">View active devices</button><button class="navbtn" onclick="manageBazarikaMfa()">Manage two-step verification</button></div>
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0 16px"><button class="navbtn" data-action="load-login-history">View login history</button><button class="navbtn" data-action="load-my-devices">View active devices</button><button class="navbtn" data-action="manage-mfa">Manage two-step verification</button></div>
  <div class="section-head"><div><h3>Password & recovery</h3><div class="muted">Change your password after confirming your current password</div></div></div>
- <button class="navbtn" onclick="openBazarikaPasswordChange()">Change password</button>
+ <button class="navbtn" data-action="open-password-change">Change password</button>
  <div class="section-head"><div><h3>Email address</h3><div class="muted">Change your sign-in email after verification</div></div></div>
  <div id="bazarikaEmailStatus" class="muted" style="margin:6px 0 8px"></div>
- <button class="navbtn" onclick="openBazarikaEmailChange()">Change email address</button>
+ <button class="navbtn" data-action="open-email-change">Change email address</button>
  <div class="section-head"><div><h3>Two-step verification (Authenticator App)</h3><div class="muted">Optional extra protection for your account</div></div></div>
  <div class="muted" style="margin:6px 0 14px">Use an authenticator app such as Google Authenticator or Microsoft Authenticator. The Security Center shows whether a verified authenticator is enabled.</div>
  <div class="muted" style="margin:6px 0 14px">Use an authenticator app such as Google Authenticator or Microsoft Authenticator.</div>
  <div class="muted" style="margin:8px 0 14px">If you cannot sign in, use “Forgot password?” on the login screen. Never share a reset link or OTP with anyone.</div>
- <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" onclick="loadMyDevices()">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" id="logoutOtherDevicesBtn" onclick="signOutOtherBazarikaSessions()">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and revokes refresh-token sessions on other devices. Previously issued access tokens may remain valid until their short expiry.</div><div id="logoutOtherDevicesStatus" class="muted" role="status" aria-live="polite" style="margin-bottom:8px"></div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
+ <div class="section-head"><div><h3>Recent sign-in sessions</h3><button class="navbtn" data-action="load-my-devices">View devices</button></div></div><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><button class="navbtn" id="logoutOtherDevicesBtn" data-action="sign-out-other-sessions">Log out other devices</button></div><div class="muted" style="margin-bottom:8px">This keeps your current session active and revokes refresh-token sessions on other devices. Previously issued access tokens may remain valid until their short expiry.</div><div id="logoutOtherDevicesStatus" class="muted" role="status" aria-live="polite" style="margin-bottom:8px"></div><div id="myDevices" class="panel muted">Session identity is validated by Supabase Auth. Browser and device descriptions are self-reported and may be inaccurate; they are not proof of physical device identity.</div>
  <div class="section-head"><div><h2>Saved addresses</h2><div class="muted">Your saved delivery locations</div></div><button class="navbtn" onclick="customerAddressForm()">+ Add address</button></div>
  ${(addresses||[]).map(a=>`<div class="panel"><div class="row"><b>${escapeHTML(a.recipient_name)}</b>${a.is_default?'<span class="tag">Default</span>':""}</div><div>${escapeHTML(a.phone)} · ${escapeHTML(a.address_line)}</div><div class="muted">${escapeHTML([a.area,a.city,a.postal_code,a.country].filter(Boolean).join(", "))}</div><div class="row" style="margin-top:10px"><button class="navbtn" onclick="customerAddressForm('${a.id}')">Edit</button>${!a.is_default?`<button class="navbtn" onclick="setDefaultCustomerAddress('${a.id}')">Make default</button>`:""}<button class="navbtn" onclick="deleteCustomerAddress('${a.id}')">Delete</button></div></div>`).join("")||'<div class="empty">No saved addresses yet. Add one to make checkout easier.</div>'}
  <div class="section-head"><div><h2>Privacy & account deletion</h2><div class="muted">Request closure of your A.R.T BAZAR account</div></div></div>
  <div class="notice">Account closure is reviewed before processing. Orders, payments, payout records, disputes and legally required audit evidence may need to be retained. Your account will not be deleted automatically when you submit this request.</div>
  <div id="accountDeletionStatus" class="panel muted">Loading account deletion request…</div>
- <button class="navbtn" id="requestAccountDeletionBtn" onclick="requestBazarikaAccountDeletion()">Request account deletion</button>
+ <button class="navbtn" id="requestAccountDeletionBtn" data-action="request-account-deletion">Request account deletion</button>
  <div class="muted" style="margin-top:8px">You may cancel a request while it is still pending review.</div>`);
  await loadBazarikaAccountDeletionStatus();
 }
@@ -641,7 +641,7 @@ function refreshBazarikaEmailStatus(){
 }
 function openBazarikaEmailChange(){
  if(!user||!db){alert("Please sign in again.");return}
- modal('<h2>Change email address</h2><p class="muted">Your new email will not become the sign-in address until Supabase confirms the change. Depending on account security settings, confirmation may be required at both addresses.</p><div class="field"><label>Current email</label><input value="'+escapeHTML(user.email||"")+'" disabled></div><div class="field"><label>New email address</label><input id="bazarikaNewEmail" type="email" maxlength="254" autocomplete="email" placeholder="new-address@example.com"></div><button class="primary" onclick="submitBazarikaEmailChange()">Send verification</button><div id="bazarikaEmailChangeMsg" class="muted" role="status" aria-live="polite"></div>');
+ modal('<h2>Change email address</h2><p class="muted">Your new email will not become the sign-in address until Supabase confirms the change. Depending on account security settings, confirmation may be required at both addresses.</p><div class="field"><label>Current email</label><input value="'+escapeHTML(user.email||"")+'" disabled></div><div class="field"><label>New email address</label><input id="bazarikaNewEmail" type="email" maxlength="254" autocomplete="email" placeholder="new-address@example.com"></div><button class="primary" data-action="submit-email-change">Send verification</button><div id="bazarikaEmailChangeMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 let bazarikaSensitiveStepUpBusy=false;
 async function ensureBazarikaStepUp(actionLabel){
@@ -659,7 +659,7 @@ async function ensureBazarikaStepUp(actionLabel){
   bazarikaSensitiveStepUpBusy=true;
   return await new Promise(resolve=>{
    const options=factors.map(x=>'<option value="'+safeJsArg(x.id)+'">'+escapeHTML(x.friendly_name||"Authenticator")+'</option>').join("");
-   modal('<h2>Extra verification required</h2><p class="muted">Verify your authenticator before '+escapeHTML(actionLabel)+'.</p><div class="field"><label>Authenticator</label><select id="bazarikaSensitiveFactor">'+options+'</select></div><div class="field"><label>6-digit code</label><input id="bazarikaSensitiveCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary" id="bazarikaSensitiveVerifyBtn" onclick="verifyBazarikaSensitiveStepUp()">Verify and continue</button><div id="bazarikaSensitiveMsg" class="muted" role="status" aria-live="polite"></div>');
+   modal('<h2>Extra verification required</h2><p class="muted">Verify your authenticator before '+escapeHTML(actionLabel)+'.</p><div class="field"><label>Authenticator</label><select id="bazarikaSensitiveFactor">'+options+'</select></div><div class="field"><label>6-digit code</label><input id="bazarikaSensitiveCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary" id="bazarikaSensitiveVerifyBtn" data-action="verify-sensitive-step-up">Verify and continue</button><div id="bazarikaSensitiveMsg" class="muted" role="status" aria-live="polite"></div>');
    window.bazarikaSensitiveStepUpResolve=resolve;
    window.bazarikaSensitiveStepUpAttempts=0;
   });
@@ -736,7 +736,7 @@ function applyBazarikaAuthAssurance(session){
     const verified=(factors?.totp||[]).filter(x=>x.status==="verified");
     if(!verified.length)throw new Error("Authenticator verification is required");
     const options=verified.map((factor,index)=>'<option value="'+factor.id+'">'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</option>').join("");
-    modal('<h2>Two-step verification</h2><p class="muted">Verify your authenticator before accessing your account. You may choose your backup authenticator.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" onclick="startBazarikaLoginMfaChallenge()">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
+    modal('<h2>Two-step verification</h2><p class="muted">Verify your authenticator before accessing your account. You may choose your backup authenticator.</p><div class="field"><label>Authenticator</label><select id="bazarikaLoginFactor">'+options+'</select></div><button class="primary" data-action="start-login-mfa">Continue</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
     return;
    }
    if(previousUserId&&previousUserId!==session.user.id){cart=[];localStorage.setItem("bazarika_cart_guest","[]");updateCart();}
@@ -748,7 +748,7 @@ function applyBazarikaAuthAssurance(session){
    if(version!==bazarikaAuthAssuranceVersion)return;
    pendingBazarikaMfaUser=session.user;user=null;
    refreshAccount();refreshNotificationCount();bindNotificationRealtime();
-   modal('<h2>Account security check</h2><p class="muted">We could not complete the sign-in security check. Your account remains locked until verification succeeds.</p><button class="primary" onclick="retryBazarikaAuthAssurance()">Try again</button><div id="bazarikaAuthAssuranceMsg" class="muted" role="status" aria-live="polite"></div>');
+   modal('<h2>Account security check</h2><p class="muted">We could not complete the sign-in security check. Your account remains locked until verification succeeds.</p><button class="primary" data-action="retry-auth-assurance">Try again</button><div id="bazarikaAuthAssuranceMsg" class="muted" role="status" aria-live="polite"></div>');
   }
  },0);
 }
@@ -804,7 +804,7 @@ async function manageBazarikaMfa(){
  const pending=(data?.totp||[]).filter(x=>x.status==="unverified");
  for(const factor of pending){try{await db.auth.mfa.unenroll({factorId:factor.id})}catch(_){}}
  const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div>'+(factors.length>1?'<button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factor.id+'\')">Verify & remove this factor</button>':'<div class="muted">Keep at least one verified authenticator on your account.</div>')+'</div>').join("");
- modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length>1?'Keep authenticators on separate devices. One verified factor must remain active at all times.':factors.length===1?'Add a second authenticator on a different device before removing or replacing this one.':'Add an authenticator app to protect your account. Save a second authenticator separately as your backup.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" onclick="startBazarikaBackupMfaEnrollment()">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
+ modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length>1?'Keep authenticators on separate devices. One verified factor must remain active at all times.':factors.length===1?'Add a second authenticator on a different device before removing or replacing this one.':'Add an authenticator app to protect your account. Save a second authenticator separately as your backup.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" data-action="start-backup-mfa-enrollment">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
 }
 async function startBazarikaBackupMfaEnrollment(){
  if(!user||!db){alert("Please sign in again.");return}
@@ -821,7 +821,7 @@ async function startBazarikaBackupMfaEnrollment(){
   const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName});
   if(enrolled.error){alert("Could not start authenticator setup. Please try again.");return}
   const d=enrolled.data;window.bazarikaPendingFactorId=d.id;
-  modal('<h2>Set up '+escapeHTML(friendlyName)+'</h2><p class="muted">For a backup, use a different device from your primary authenticator. Keep this secret private and do not share it with anyone.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret (shown only during setup):</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" onclick="verifyBazarikaMfaEnrollment()">Verify & save authenticator</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
+  modal('<h2>Set up '+escapeHTML(friendlyName)+'</h2><p class="muted">For a backup, use a different device from your primary authenticator. Keep this secret private and do not share it with anyone.</p><div style="text-align:center;overflow-wrap:anywhere">'+d.totp.qr_code+'</div><p class="muted">Manual setup secret (shown only during setup):</p><code style="overflow-wrap:anywhere">'+escapeHTML(d.totp.secret)+'</code><div class="field"><label>6-digit app code</label><input id="bazarikaMfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" data-action="verify-mfa-enrollment">Verify & save authenticator</button><div id="mfaEnrollMsg" class="muted" role="status"></div>');
  }catch(_){alert("Could not start authenticator setup. Please try again.")}
 }
 async function verifyBazarikaMfaEnrollment(){
@@ -859,7 +859,7 @@ async function startBazarikaMfaRecheck(factorId){
  }catch(_){alert("Authenticator removal could not be completed. Please try again.")}
 }
 function openBazarikaPasswordChange(){
- modal('<h2>Change password</h2><div class="field"><label>Current password</label><input id="currentAccountPassword" type="password" autocomplete="current-password" maxlength="128"></div><div class="field"><label>New password</label><input id="nextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmNextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" onclick="saveBazarikaPasswordChange()">Verify & change password</button><div id="changePasswordMsg" class="muted" role="status" aria-live="polite"></div>');
+ modal('<h2>Change password</h2><div class="field"><label>Current password</label><input id="currentAccountPassword" type="password" autocomplete="current-password" maxlength="128"></div><div class="field"><label>New password</label><input id="nextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><div class="field"><label>Confirm new password</label><input id="confirmNextAccountPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128"></div><button class="primary" data-action="save-password-change">Verify & change password</button><div id="changePasswordMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 async function saveBazarikaPasswordChange(){
  const current=document.getElementById("currentAccountPassword")?.value||"";
@@ -2568,6 +2568,24 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="load-login-history"){loadMyLoginHistory();return}
+ if(action==="load-profile-history"){loadMyProfileHistory();return}
+ if(action==="load-account-security"){loadAccountSecurityCenter();return}
+ if(action==="load-my-devices"){loadMyDevices();return}
+ if(action==="manage-mfa"){manageBazarikaMfa();return}
+ if(action==="open-password-change"){openBazarikaPasswordChange();return}
+ if(action==="open-email-change"){openBazarikaEmailChange();return}
+ if(action==="sign-out-other-sessions"){signOutOtherBazarikaSessions();return}
+ if(action==="request-account-deletion"){requestBazarikaAccountDeletion();return}
+ if(action==="verify-mfa-enrollment"){verifyBazarikaMfaEnrollment();return}
+ if(action==="cancel-mfa-enrollment"){cancelBazarikaMfaEnrollment();return}
+ if(action==="begin-mfa-enrollment"){beginBazarikaMfaEnrollment();return}
+ if(action==="submit-email-change"){submitBazarikaEmailChange();return}
+ if(action==="verify-sensitive-step-up"){verifyBazarikaSensitiveStepUp();return}
+ if(action==="start-login-mfa"){startBazarikaLoginMfaChallenge();return}
+ if(action==="retry-auth-assurance"){retryBazarikaAuthAssurance();return}
+ if(action==="start-backup-mfa-enrollment"){startBazarikaBackupMfaEnrollment();return}
+ if(action==="save-password-change"){saveBazarikaPasswordChange();return}
  if(action==="notifications-read-all"){markAllNotificationsRead();return}
  if(action==="notification-read"&&button.dataset.id){markNotificationRead(button.dataset.id);return}
  if(action==="resend-account-verification"){resendBazarikaEmailVerification();return}
