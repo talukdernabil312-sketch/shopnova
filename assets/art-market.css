@@ -98,3 +98,11 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .u-mt-20{margin-top:20px}
 .u-mt-10{margin-top:10px}
 .u-mt-6{margin-top:6px}
+
+
+/* CSP-friendly reusable media and form layout utilities */
+.u-image-cover{width:100%;height:100%;object-fit:cover}
+.u-grid-full{grid-column:1/-1}
+.u-width-100{width:100%}
+.u-height-100{height:100px}
+.u-pre-wrap{white-space:pre-wrap}
