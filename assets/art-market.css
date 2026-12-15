@@ -131,3 +131,21 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .u-card-space-10-14{margin:10px 0;padding:14px}
 .u-mb-12{margin-bottom:12px}
 .u-my-8{margin:8px 0}
+
+
+/* Reusable comparison, notification and account layout utilities */
+.u-compare-chip{display:inline-flex;align-items:center;gap:8px;margin:4px 8px 4px 0}
+.u-compare-remove{padding:2px 7px}
+.u-related-grid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.u-row-between-center{justify-content:space-between;align-items:center}
+.u-row-between-center-gap{justify-content:space-between;align-items:center;gap:8px}
+.u-session-row{padding:11px 0;border-bottom:1px solid var(--border)}
+.u-row-between-wrap{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.u-center-space-10{margin:10px 0;text-align:center}
+.u-top-list-row{padding:8px 0;border-top:1px solid var(--border)}
+.u-row-between-wrap-10{justify-content:space-between;gap:10px;flex-wrap:wrap}
+.u-my-5-9{margin:5px 0 9px}
+.u-center-wrap{text-align:center;overflow-wrap:anywhere}
+.u-wrap-anywhere{overflow-wrap:anywhere}
+.u-inline-check{display:flex;gap:8px;align-items:center}
+.u-row-wrap-10{gap:10px;flex-wrap:wrap}
