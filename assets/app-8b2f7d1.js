@@ -2674,6 +2674,12 @@ document.addEventListener("click",event=>{
  if(action==="toggle-coupon"&&button.dataset.id&&["true","false"].includes(button.dataset.active)){toggleBazarikaCoupon(button.dataset.id,button.dataset.active==="true");return}
  if(action==="delete-coupon"&&button.dataset.id){deleteBazarikaCoupon(button.dataset.id);return}
  if(action==="toggle-delivery-zone"&&button.dataset.id&&["true","false"].includes(button.dataset.active)){toggleBazarikaDeliveryZone(button.dataset.id,button.dataset.active==="true");return}
+ if(action==="revoke-staff"&&button.dataset.userId){revokeBazarikaStaff(button.dataset.userId);return}
+ if(action==="revoke-owner-staff"&&button.dataset.userId){revokeOwnerStaffAccess(button.dataset.userId);return}
+ if(action==="assign-owner-staff"&&button.dataset.userId){assignOwnerStaffRole(button.dataset.userId);return}
+ if(action==="toggle-coupon"&&button.dataset.id&&["true","false"].includes(button.dataset.active)){toggleBazarikaCoupon(button.dataset.id,button.dataset.active==="true");return}
+ if(action==="delete-coupon"&&button.dataset.id){deleteBazarikaCoupon(button.dataset.id);return}
+ if(action==="toggle-delivery-zone"&&button.dataset.id&&["true","false"].includes(button.dataset.active)){toggleBazarikaDeliveryZone(button.dataset.id,button.dataset.active==="true");return}
  if(action==="load-seller-kyc-admin"){loadSellerKycAdmin();return}
  if(action==="load-owner-campaign-analytics"){loadOwnerCampaignAnalytics();return}
  if(action==="create-coupon"){createBazarikaCoupon();return}
