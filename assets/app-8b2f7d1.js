@@ -6,6 +6,7 @@ let db=null,user=null,products=[],activeCategory="All",productVisibleLimit=12,pr
 const demoProducts=[];
 function money(n){return "৳"+Number(n||0).toLocaleString("en-BD")}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function safeHttpsUrl(value){try{const u=new URL(String(value||""));return u.protocol==="https:"&&!u.username&&!u.password?u.href:""}catch{return ""}}
 function safeTrackingHref(value){try{const u=new URL(String(value||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 function init(){
  document.getElementById("year").textContent=new Date().getFullYear();
@@ -2039,6 +2040,8 @@ async function retryOnlinePayment(orderId,provider){
   const functionName=provider==='moneybag'?'shopnova-moneybag-payment':'shopnova-payment';
   const {data,error}=await db.functions.invoke(functionName,{body:{order_id:orderId}});
   if(error||!data?.payment_url){alert(data?.error||error?.message||'Payment could not be started. Your order remains unpaid.');return}
+  const gatewayUrl=safeHttpsUrl(data.payment_url);
+  if(!gatewayUrl){alert("The payment provider returned an invalid secure checkout link. Your order remains unpaid.");return}
   // Remove only quantities already reserved by this order; preserve newer cart additions.
   const order=(customerOrderCache||[]).find(o=>String(o.id)===String(orderId));
   if(order?.order_items?.length){
@@ -2050,7 +2053,7 @@ async function retryOnlinePayment(orderId,provider){
    cart=cart.filter(x=>Number(x.qty)>0);
    saveCart();
   }
-  window.location.assign(data.payment_url);
+  window.location.assign(gatewayUrl);
  }catch(e){alert(e?.message||'Payment could not be started. Your order remains unpaid.')}
  finally{bazarikaPaymentRetryBusy.delete(orderId)}
 }
