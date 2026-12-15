@@ -181,3 +181,8 @@ html{background:#06131d}body{background:radial-gradient(ellipse at 8% 0%,#00c5a5
 .u-mt-8{margin-top:8px}
 .u-mt-10{margin-top:10px}
 .u-status-dot{color:#8ff0c2}
+
+
+/* CSP-compatible dynamic visibility and support-chat action button */
+.u-inline-flex{display:inline-flex!important}
+.artbot-action-btn{align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:#fff;cursor:pointer}
