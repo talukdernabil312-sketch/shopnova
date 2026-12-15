@@ -2031,7 +2031,7 @@ async function confirmCustomerDelivery(orderId){
 }
 function openCustomerDeliveryDispute(orderId){
  if(!user){openAuth();return}
- modal('<h2>Report a delivery problem</h2><p class="muted">পণ্য না পাওয়া, ভুল পণ্য বা ক্ষতিগ্রস্ত পণ্য—সমস্যাটি বিস্তারিত লিখুন। Delivery-এর ৭ দিনের মধ্যে report করতে হবে।</p><div class="field"><label>Problem details</label><textarea id="customerDeliveryDisputeReason" maxlength="1000" rows="5" placeholder="Describe the delivery issue (at least 10 characters)"></textarea></div><button class="primary" onclick="submitCustomerDeliveryDispute(\''+orderId+'\')">Submit dispute</button>');
+ modal('<h2>Report a delivery problem</h2><p class="muted">পণ্য না পাওয়া, ভুল পণ্য বা ক্ষতিগ্রস্ত পণ্য—সমস্যাটি বিস্তারিত লিখুন। Delivery-এর ৭ দিনের মধ্যে report করতে হবে।</p><div class="field"><label>Problem details</label><textarea id="customerDeliveryDisputeReason" maxlength="1000" rows="5" placeholder="Describe the delivery issue (at least 10 characters)"></textarea></div><button class="primary" data-action="submit-customer-delivery-dispute" data-order-id="'+escapeHTML(orderId)+'">Submit dispute</button>');
 }
 async function submitCustomerDeliveryDispute(orderId){
  const reason=(document.getElementById('customerDeliveryDisputeReason')?.value||'').trim();
@@ -2056,7 +2056,7 @@ function printOrderInvoice(orderId){
 }
 async function openReturnRequest(orderId){
  if(!user){openAuth();return}
- modal('<h2>Request a return</h2><p class="muted">Return requests are reviewed by A.R.T BAZAR. Refunds are not automatic.</p><div class="field"><label>Reason</label><select id="returnReason"><option value="Damaged item">Damaged item</option><option value="Wrong item received">Wrong item received</option><option value="Missing parts">Missing parts</option><option value="Item not as described">Item not as described</option><option value="Other">Other</option></select></div><div class="field"><label>Details (optional)</label><textarea id="returnNote" maxlength="1500" placeholder="Describe the issue"></textarea></div><button class="primary" onclick="submitReturnRequest(\''+orderId+'\')">Submit return request</button>');
+ modal('<h2>Request a return</h2><p class="muted">Return requests are reviewed by A.R.T BAZAR. Refunds are not automatic.</p><div class="field"><label>Reason</label><select id="returnReason"><option value="Damaged item">Damaged item</option><option value="Wrong item received">Wrong item received</option><option value="Missing parts">Missing parts</option><option value="Item not as described">Item not as described</option><option value="Other">Other</option></select></div><div class="field"><label>Details (optional)</label><textarea id="returnNote" maxlength="1500" placeholder="Describe the issue"></textarea></div><button class="primary" data-action="submit-return-request" data-order-id="'+escapeHTML(orderId)+'">Submit return request</button>');
 }
 async function submitReturnRequest(orderId){
  const reason=document.getElementById("returnReason")?.value,note=document.getElementById("returnNote")?.value||"";
@@ -2712,6 +2712,8 @@ document.addEventListener("click",event=>{
  if(action==="open-product"&&productId){openProductDetails(productId);return}
  if(action==="toggle-compare"&&productId){toggleCompareProduct(productId);return}
  if(action==="submit-product-review"&&button.dataset.orderItemId){submitProductReview(button.dataset.orderItemId);return}
+ if(action==="submit-return-request"&&/^[0-9a-f-]{36}$/i.test(button.dataset.orderId||"")){submitReturnRequest(button.dataset.orderId);return}
+ if(action==="submit-customer-delivery-dispute"&&/^[0-9a-f-]{36}$/i.test(button.dataset.orderId||"")){submitCustomerDeliveryDispute(button.dataset.orderId);return}
  if(action==="moderate-product-review"&&button.dataset.id&&button.dataset.status){moderateProductReview(button.dataset.id,button.dataset.status);return}
  if(action==="open-reviews"&&productId){openProductReviews(productId);return}
  if(action==="open-report"&&productId){openProductReport(productId);return}
