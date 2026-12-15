@@ -1503,7 +1503,7 @@ async function revokeOwnerStaffAccess(userId){
 async function loadOwnerMarketplaceAnalytics(){
  const host=document.getElementById('artAnalyticsReport');if(!host||!db)return;
  const from=document.getElementById('artAnalyticsFrom')?.value,to=document.getElementById('artAnalyticsTo')?.value;
- const datePattern=/^\\d{4}-\\d{2}-\\d{2}$/;
+ const datePattern=/^\d{4}-\d{2}-\d{2}$/;
  const fromMs=Date.parse(from+'T00:00:00Z'),toMs=Date.parse(to+'T00:00:00Z');
  if(!datePattern.test(from||'')||!datePattern.test(to||'')||!Number.isFinite(fromMs)||!Number.isFinite(toMs)||new Date(fromMs).toISOString().slice(0,10)!==from||new Date(toMs).toISOString().slice(0,10)!==to||fromMs>toMs){host.innerHTML='<div class="notice danger">Choose valid start and end dates.</div>';return}
  if(toMs-fromMs>366*86400000){host.innerHTML='<div class="notice danger">For performance, select a period of 12 months or less.</div>';return}
