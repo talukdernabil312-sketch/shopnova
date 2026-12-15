@@ -49,8 +49,8 @@ function init(){
  const loader=document.createElement("script");
  loader.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
  loader.async=true;
- loader.onload=startAuth;
- loader.onerror=()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available.";};
+ loader.addEventListener("load",startAuth,{once:true});
+ loader.addEventListener("error",()=>{if(accountText)accountText.textContent="Account services are temporarily unavailable. Shopping preview is still available."},{once:true});
  document.head.appendChild(loader);
 }
 let bazarikaPaymentReturnHandled=false;
@@ -2525,7 +2525,7 @@ async function sellerSaveProduct(){
 
 function previewBazarikaGallery(input,targetId){
  const box=document.getElementById(targetId);if(!box)return;box.innerHTML="";
- const files=Array.from(input?.files||[]);files.slice(0,8).forEach(file=>{if(!file.type.startsWith("image/"))return;const img=document.createElement("img");img.alt=file.name;const url=URL.createObjectURL(file);img.src=url;img.onload=()=>URL.revokeObjectURL(url);box.appendChild(img)});
+ const files=Array.from(input?.files||[]);files.slice(0,8).forEach(file=>{if(!file.type.startsWith("image/"))return;const img=document.createElement("img");img.alt=file.name;const url=URL.createObjectURL(file);img.src=url;img.addEventListener("load",()=>URL.revokeObjectURL(url),{once:true});box.appendChild(img)});
 }
 async function deleteBazarikaProductImages(urls){
  const prefix="/storage/v1/object/public/shopnova-products/";
@@ -2856,8 +2856,8 @@ init();
   return "general";
  }
  function handoff(){if(typeof user!=="undefined"&&user&&typeof openSupportForm==="function"){add("Opening your private A.R.T BAZAR support ticket form…","bot");openSupportForm();}else if(typeof openAuth==="function"){add("Please sign in first. Your support request will then be linked to your account.","bot");openAuth();}else add("Please sign in and open Customer support to create a private ticket.","bot");}
- function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);const wait=typing();window.setTimeout(()=>{wait.remove();add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.onclick=handoff;messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}},360)}
- root.querySelector("#artBotVoice").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add("Voice input is not supported in this browser. You can type your message instead.","bot");return}const rec=new SR();rec.lang=banglaMode?"bn-BD":"en-US";rec.interimResults=false;rec.onresult=e=>{input.value=e.results[0][0].transcript;input.focus()};rec.onerror=()=>add("Voice input could not start. Please type your message.","bot");rec.start()});
+ function send(text){const value=String(text||"").trim();if(!value)return;add(value,"user");const key=route(value);const wait=typing();window.setTimeout(()=>{wait.remove();add(answer(key),"bot");if(key==="human"){const b=document.createElement("button");b.type="button";b.textContent="Create support ticket →";b.style.cssText="align-self:flex-start;border:0;border-radius:18px;padding:9px 13px;background:#2856a5;color:white;cursor:pointer";b.addEventListener("click",handoff);messages.appendChild(b);messages.scrollTop=messages.scrollHeight;}},360)}
+ root.querySelector("#artBotVoice").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add("Voice input is not supported in this browser. You can type your message instead.","bot");return}const rec=new SR();rec.lang=banglaMode?"bn-BD":"en-US";rec.interimResults=false;rec.addEventListener("result",e=>{input.value=e.results[0][0].transcript;input.focus()},{once:true});rec.addEventListener("error",()=>add("Voice input could not start. Please type your message.","bot"),{once:true});rec.start()});
  root.querySelector("#artBotSpeak").addEventListener("click",e=>{speakReplies=!speakReplies;e.currentTarget.textContent=speakReplies?"🔊 Read replies: On":"🔊 Read replies: Off";e.currentTarget.setAttribute("aria-pressed",String(speakReplies));if(!speakReplies&&"speechSynthesis"in window)window.speechSynthesis.cancel()});
  root.querySelector("#artBotLanguage").addEventListener("click",()=>{banglaMode=!banglaMode;add(banglaMode?"বাংলা সহায়তা চালু হয়েছে। কী বিষয়ে সাহায্য লাগবে?":"English help is now active. How can I help?","bot")});
  root.querySelector("#artBotToggle").addEventListener("click",open);
