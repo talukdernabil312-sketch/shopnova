@@ -1943,7 +1943,7 @@ async function reviewSupportTicket(id,status){
  await adminTab("support");
 }
 async function openProductReviews(productId){
- const {data,error}=await db.from("shopnova_product_reviews").select("rating,review_text,created_at,admin_reply").eq("product_id",productId).eq("status","published").order("created_at",{ascending:false}).limit(30);
+ const {data,error}=await db.rpc("bazarika_public_product_reviews",{p_product_id:productId});
  if(error){alert("Reviews could not be loaded: "+error.message);return}
  const reviews=Array.isArray(data)?data:[];
  const avg=reviews.length?(reviews.reduce((n,r)=>n+Number(r.rating),0)/reviews.length).toFixed(1):"—";
