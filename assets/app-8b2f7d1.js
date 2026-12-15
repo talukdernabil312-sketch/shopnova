@@ -797,7 +797,7 @@ async function startBazarikaLoginMfaChallenge(){
  const factor=(data?.totp||[]).find(x=>x.id===factorId&&x.status==="verified");
  if(error||!factor){if(msg)msg.textContent="That authenticator is unavailable. Please sign in again.";return}
  bazarikaMfaLoginBusy=false;
- modal('<h2>Two-step verification</h2><p class="muted">Enter the 6-digit code from '+escapeHTML(factor.friendly_name||"your authenticator")+'. You have a limited number of attempts.</p><div class="field"><label>Authenticator code</label><input id="bazarikaMfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" id="bazarikaMfaLoginVerifyBtn" onclick="verifyBazarikaLoginMfa(\''+factor.id+'\')">Verify & sign in</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
+ modal('<h2>Two-step verification</h2><p class="muted">Enter the 6-digit code from '+escapeHTML(factor.friendly_name||"your authenticator")+'. You have a limited number of attempts.</p><div class="field"><label>Authenticator code</label><input id="bazarikaMfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="primary" id="bazarikaMfaLoginVerifyBtn" data-action="verify-login-mfa" data-factor-id="'+escapeHTML(factor.id)+'">Verify & sign in</button><div id="bazarikaMfaLoginMsg" class="muted" role="status" aria-live="polite"></div>');
 }
 async function verifyBazarikaLoginMfa(factorId){
  const code=(document.getElementById("bazarikaMfaLoginCode")?.value||"").replace(/\D/g,"");
@@ -831,7 +831,7 @@ async function manageBazarikaMfa(){
  const factors=(data?.totp||[]).filter(x=>x.status==="verified");
  const pending=(data?.totp||[]).filter(x=>x.status==="unverified");
  for(const factor of pending){try{await db.auth.mfa.unenroll({factorId:factor.id})}catch(_){}}
- const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div>'+(factors.length>1?'<button class="navbtn" onclick="startBazarikaMfaRecheck(\''+factor.id+'\')">Verify & remove this factor</button>':'<div class="muted">Keep at least one verified authenticator on your account.</div>')+'</div>').join("");
+ const rows=factors.map((factor,index)=>'<div style="padding:9px 0;border-bottom:1px solid var(--border)"><b>'+escapeHTML(factor.friendly_name||("Authenticator "+(index+1)))+'</b><div class="muted">Verified authenticator</div>'+(factors.length>1?'<button class="navbtn" data-action="recheck-login-mfa" data-factor-id="'+escapeHTML(factor.id)+'">Verify & remove this factor</button>':'<div class="muted">Keep at least one verified authenticator on your account.</div>')+'</div>').join("");
  modal('<h2>Two-step verification</h2><p class="muted">'+(factors.length>1?'Keep authenticators on separate devices. One verified factor must remain active at all times.':factors.length===1?'Add a second authenticator on a different device before removing or replacing this one.':'Add an authenticator app to protect your account. Save a second authenticator separately as your backup.')+'</p>'+(rows||'<p class="muted">No verified authenticator is linked.</p>')+'<button class="primary" data-action="start-backup-mfa-enrollment">Add '+(factors.length?'backup ':'')+'authenticator</button><div id="mfaManageMsg" class="muted" role="status"></div>');
 }
 async function startBazarikaBackupMfaEnrollment(){
@@ -2697,6 +2697,8 @@ document.addEventListener("click",event=>{
  if(action==="begin-mfa-enrollment"){beginBazarikaMfaEnrollment();return}
  if(action==="submit-email-change"){submitBazarikaEmailChange();return}
  if(action==="verify-sensitive-step-up"){verifyBazarikaSensitiveStepUp();return}
+ if(action==="verify-login-mfa"&&button.dataset.factorId){verifyBazarikaLoginMfa(button.dataset.factorId);return}
+ if(action==="recheck-login-mfa"&&button.dataset.factorId){startBazarikaMfaRecheck(button.dataset.factorId);return}
  if(action==="start-login-mfa"){startBazarikaLoginMfaChallenge();return}
  if(action==="retry-auth-assurance"){retryBazarikaAuthAssurance();return}
  if(action==="start-backup-mfa-enrollment"){startBazarikaBackupMfaEnrollment();return}
