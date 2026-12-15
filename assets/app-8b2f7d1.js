@@ -419,7 +419,7 @@ async function openNotifications(){
  const {data,error}=await db.from("shopnova_notifications").select("id,title,message,notification_type,is_read,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
  if(error){alert("Notifications could not be loaded: "+error.message);return}
  const rows=data||[];
- modal('<div class="row" style="justify-content:space-between;align-items:center"><h2>Notifications</h2><button class="navbtn" onclick="markAllNotificationsRead()">Mark all read</button></div>'+(rows.length?rows.map(n=>'<div class="panel" style="margin:10px 0;'+(n.is_read?'opacity:.7':'border-left:4px solid var(--brand)')+'"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>'+escapeHTML(n.title)+'</b> <span class="tag">'+escapeHTML(notificationTypeLabel(n.notification_type))+'</span></div><small class="muted">'+new Date(n.created_at).toLocaleString()+'</small></div><p>'+escapeHTML(n.message)+'</p>'+(n.is_read?'':'<button class="navbtn" onclick="markNotificationRead(\''+n.id+'\')">Mark read</button>')+'</div>').join(''):'<div class="empty">You have no notifications yet.</div>'));
+ modal('<div class="row" style="justify-content:space-between;align-items:center"><h2>Notifications</h2><button class="navbtn" data-action="notifications-read-all">Mark all read</button></div>'+(rows.length?rows.map(n=>'<div class="panel" style="margin:10px 0;'+(n.is_read?'opacity:.7':'border-left:4px solid var(--brand)')+'"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>'+escapeHTML(n.title)+'</b> <span class="tag">'+escapeHTML(notificationTypeLabel(n.notification_type))+'</span></div><small class="muted">'+new Date(n.created_at).toLocaleString()+'</small></div><p>'+escapeHTML(n.message)+'</p>'+(n.is_read?'':'<button class="navbtn" onclick="markNotificationRead(\''+n.id+'\')">Mark read</button>')+'</div>').join(''):'<div class="empty">You have no notifications yet.</div>'));
 }
 async function markNotificationRead(id){
  const {error}=await db.from("shopnova_notifications").update({is_read:true}).eq("id",id).eq("user_id",user.id);
@@ -483,7 +483,7 @@ async function openCustomerAccount(){
  const p=profile||{};
  setTimeout(loadCustomerIdentityStatus,0);
  modal(`<h2>My profile</h2><p class="muted">Manage the contact details used for your A.R.T BAZAR account.</p>
- <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" onclick="resendBazarikaEmailVerification()">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
+ <div class="notice" id="emailVerifyStatus">${isBazarikaEmailVerified()?"Your email address is verified.":"Your email address is not verified. Verify it to help protect your account."}</div>${isBazarikaEmailVerified()?"":'<button class="navbtn" id="resendEmailVerifyBtn" data-action="resend-account-verification">Resend verification email</button><div class="muted" id="emailVerifyMessage" role="status" aria-live="polite"></div>'}
  <div class="field"><label>Full name</label><input id="profileFullName" maxlength="120" value="${escapeHTML(p.full_name||"")}" placeholder="Your full name"></div>
  <div class="field"><label>Phone number</label><input id="profilePhone" maxlength="20" value="${escapeHTML(p.phone||"")}" placeholder="01XXXXXXXXX"></div>
  <div class="muted">A phone number becomes part of your account only after its SMS verification succeeds.</div>
@@ -494,12 +494,12 @@ async function openCustomerAccount(){
  <div class="field"><label>Last 4 characters of document number</label><input id="customerIdentityLast4" maxlength="4" minlength="4" placeholder="Last 4 only"></div>
  <div class="field"><label>Document front (JPEG, PNG, WebP or PDF; max 5 MB)</label><input id="customerIdentityFront" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
  <div class="field"><label>Document back (optional)</label><input id="customerIdentityBack" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
- <button class="primary" id="customerIdentitySubmitBtn" onclick="submitCustomerIdentity()">Submit identity for review</button>
+ <button class="primary" id="customerIdentitySubmitBtn" data-action="submit-customer-identity">Submit identity for review</button>
  <div id="customerIdentityMessage" class="muted" role="status" aria-live="polite"></div>
  <div class="muted" id="phoneVerifyStatus" style="margin:6px 0 10px">${p.phone_verified_at?"Verified phone number":"Phone number not verified"}</div>
- <button class="navbtn" id="phoneOtpSendBtn" onclick="sendCustomerPhoneOtp()">Send phone verification code</button>
- <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter SMS code"></div><button class="primary" id="phoneOtpVerifyBtn" onclick="verifyCustomerPhoneOtp()">Verify phone</button></div>
- <button class="primary" style="margin-top:10px" onclick="saveCustomerProfile()">Save profile details</button>
+ <button class="navbtn" id="phoneOtpSendBtn" data-action="send-customer-phone-otp">Send phone verification code</button>
+ <div id="phoneOtpWrap" style="display:none;margin-top:10px"><div class="field"><label>6-digit verification code</label><input id="profilePhoneOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter SMS code"></div><button class="primary" id="phoneOtpVerifyBtn" data-action="verify-customer-phone-otp">Verify phone</button></div>
+ <button class="primary" style="margin-top:10px" data-action="save-customer-profile">Save profile details</button>
  <div class="section-head"><div><h2>Account security</h2><div class="muted">Recent sign-in and verification activity</div></div><button class="navbtn" onclick="loadMyLoginHistory()">Login history</button></div>
  <div id="myLoginHistory" class="panel muted">Select Login history to view your recent account activity.</div>
  <div class="section-head"><div><h3>Profile change history</h3><div class="muted">Recent changes to your name and verified phone number</div></div><button class="navbtn" onclick="loadMyProfileHistory()">View history</button></div><div id="myProfileHistory" class="panel muted">Select View history to see profile changes.</div>
@@ -2568,6 +2568,13 @@ document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target:null;if(!target)return;
  const button=target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action,productId=button.dataset.product;
+ if(action==="notifications-read-all"){markAllNotificationsRead();return}
+ if(action==="notification-read"&&button.dataset.id){markNotificationRead(button.dataset.id);return}
+ if(action==="resend-account-verification"){resendBazarikaEmailVerification();return}
+ if(action==="save-customer-profile"){saveCustomerProfile();return}
+ if(action==="submit-customer-identity"){submitCustomerIdentity();return}
+ if(action==="send-customer-phone-otp"){sendCustomerPhoneOtp();return}
+ if(action==="verify-customer-phone-otp"){verifyCustomerPhoneOtp();return}
  if(action==="auth"&&button.dataset.authMode){auth(button.dataset.authMode);return}
  if(action==="save-recovered-password"){saveRecoveredPassword();return}
  if(action==="customer-orders"){customerOrders();return}
