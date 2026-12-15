@@ -2256,7 +2256,7 @@ async function loadCustomerIdentityStatus(){
 async function submitCustomerIdentity(){
  const msg=document.getElementById("customerIdentityMessage"),btn=document.getElementById("customerIdentitySubmitBtn");
  if(!user||!db){if(msg)msg.textContent="Please sign in first.";return}
- const type=document.getElementById("customerIdentityType")?.value,name=document.getElementById("customerIdentityLegalName")?.value.trim(),last4=document.getElementById("customerIdentityLast4")?.value.trim(),nidField=document.getElementById("customerIdentityDocumentNumber"),nidDigits=(nidField?.value.trim()||"").replace(/[^0-9]/g,""),front=document.getElementById("customerIdentityFront")?.files?.[0],back=document.getElementById("customerIdentityBack")?.files?.[0];
+ let type=document.getElementById("customerIdentityType")?.value,name=document.getElementById("customerIdentityLegalName")?.value.trim(),last4=document.getElementById("customerIdentityLast4")?.value.trim(),nidField=document.getElementById("customerIdentityDocumentNumber"),nidDigits=(nidField?.value.trim()||"").replace(/[^0-9]/g,""),front=document.getElementById("customerIdentityFront")?.files?.[0],back=document.getElementById("customerIdentityBack")?.files?.[0];
  if(!name||name.length<2||!/^[0-9A-Za-z]{4}$/.test(last4||"")||!front){if(msg)msg.textContent="Enter legal name, last 4 document characters and choose the front document.";return}
  if(type==="nid"&&(![10,13,17].includes(nidDigits.length)||nidDigits.slice(-4)!==last4)){if(msg)msg.textContent="Enter a valid 10, 13 or 17 digit NID and make sure its last 4 digits match.";return}
  if(type!=="nid"&&nidDigits){if(msg)msg.textContent="Full document number is requested only for Bangladesh NID. Clear this field for passport or birth certificate.";return}
