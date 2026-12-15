@@ -1939,10 +1939,13 @@ async function openProductReviews(productId){
  modal('<h2>Product reviews</h2><p><b>'+avg+' / 5</b> · '+(data?.length||0)+' published reviews</p>'+(data||[]).map(r=>'<div class="panel"><b>'+('★'.repeat(r.rating))+'</b><p>'+escapeHTML(r.review_text)+'</p>'+(r.admin_reply?'<div class="notice">A.R.T BAZAR reply: '+escapeHTML(r.admin_reply)+'</div>':'')+'<small class="muted">'+new Date(r.created_at).toLocaleDateString()+'</small></div>').join('')||'<p class="empty">No published reviews yet.</p>');
 }
 function openReviewForm(orderItemId,productId){
- modal('<h2>Write a product review</h2><p class="muted">Only reviews from delivered purchases are accepted. Your review will be published after moderation.</p><div class="field"><label>Rating</label><select id="reviewRating"><option value="5">★★★★★ — Excellent</option><option value="4">★★★★ — Good</option><option value="3">★★★ — Average</option><option value="2">★★ — Poor</option><option value="1">★ — Very poor</option></select></div><div class="field"><label>Your review</label><textarea id="reviewText" maxlength="1200" rows="5" placeholder="Share your experience (at least 5 characters)"></textarea></div><button class="primary" onclick="submitProductReview(\''+orderItemId+'\')">Submit review</button>');
+ modal('<h2>Write a product review</h2><p class="muted">Only reviews from delivered purchases are accepted. Your review will be published after moderation.</p><div class="field"><label>Rating</label><select id="reviewRating"><option value="5">★★★★★ — Excellent</option><option value="4">★★★★ — Good</option><option value="3">★★★ — Average</option><option value="2">★★ — Poor</option><option value="1">★ — Very poor</option></select></div><div class="field"><label>Your review</label><textarea id="reviewText" maxlength="1200" rows="5" placeholder="Share your experience (at least 5 characters)"></textarea></div><button class="primary" type="button" data-action="submit-product-review" data-order-item-id="'+escapeHTML(orderItemId)+'">Submit review</button>');
 }
 async function submitProductReview(orderItemId){
- const rating=Number(document.getElementById("reviewRating")?.value),review=document.getElementById("reviewText")?.value||"";
+ if(!user||!db){alert("Please sign in to submit a review.");return}
+ const rating=Number(document.getElementById("reviewRating")?.value),review=(document.getElementById("reviewText")?.value||"").trim();
+ if(!Number.isInteger(rating)||rating<1||rating>5){alert("Please select a rating from 1 to 5.");return}
+ if(review.length<5||review.length>1200){alert("Review must be between 5 and 1200 characters.");return}
  const {data,error}=await db.rpc("shopnova_submit_product_review",{p_order_item_id:orderItemId,p_rating:rating,p_review_text:review});
  if(error){alert("Review submission failed: "+error.message);return}
  if(!data?.success){alert("Review could not be submitted.");return}
@@ -2702,6 +2705,7 @@ document.addEventListener("click",event=>{
  if(action==="add-cart"&&productId){addCart(productId);return}
  if(action==="open-product"&&productId){openProductDetails(productId);return}
  if(action==="toggle-compare"&&productId){toggleCompareProduct(productId);return}
+ if(action==="submit-product-review"&&button.dataset.orderItemId){submitProductReview(button.dataset.orderItemId);return}
  if(action==="open-reviews"&&productId){openProductReviews(productId);return}
  if(action==="open-report"&&productId){openProductReport(productId);return}
  if(action==="visit-seller"&&button.dataset.seller){openSellerStorefront(button.dataset.seller);return}
