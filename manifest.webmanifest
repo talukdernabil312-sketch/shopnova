@@ -1,12 +1,1 @@
-{
-  "name": "A.R.T — All Retail Together",
-  "short_name": "A.R.T",
-  "description": "Buy Smart. Sell Easy. A multi-vendor marketplace.",
-  "lang": "en",
-  "start_url": "/",
-  "scope": "/",
-  "display": "standalone",
-  "background_color": "#f6f8fc",
-  "theme_color": "#101b3d",
-  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
-}
+{"name":"A.R.T MARKET — All Retail Together","short_name":"A.R.T MARKET","description":"Buy Smart. Sell Easy. Bangladesh’s modern multi-vendor marketplace.","lang":"en","start_url":"/","scope":"/","display":"standalone","background_color":"#f4f7f8","theme_color":"#0d1b2a","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
