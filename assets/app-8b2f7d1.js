@@ -1704,7 +1704,7 @@ async function adminTab(which,existing){
  }else if(which==='reviews'){
   const {data,error}=await db.from('shopnova_product_reviews').select('id,product_id,user_id,rating,review_text,status,created_at,products(name)').order('created_at',{ascending:false}).limit(150);
   if(error){body.textContent=error.message;return}
-  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Product / Customer</th><th>Rating</th><th>Review</th><th>Status</th><th>Moderation</th></tr></thead><tbody>'+(data||[]).map(r=>'<tr><td>'+escapeHTML(r.products?.name||String(r.product_id).slice(0,8))+'<br><small>'+escapeHTML(String(r.user_id).slice(0,8))+'</small></td><td>'+r.rating+'/5</td><td>'+escapeHTML(r.review_text)+'</td><td>'+escapeHTML(r.status)+'</td><td>'+(r.status!=='published'?'<button onclick="moderateProductReview(\''+r.id+'\',\'published\')">Publish</button> ':'')+(r.status!=='rejected'?'<button onclick="moderateProductReview(\''+r.id+'" data-status="rejected">Reject</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+  body.innerHTML='<div class="tablewrap"><table><thead><tr><th>Product / Customer</th><th>Rating</th><th>Review</th><th>Status</th><th>Moderation</th></tr></thead><tbody>'+(data||[]).map(r=>'<tr><td>'+escapeHTML(r.products?.name||String(r.product_id).slice(0,8))+'<br><small>'+escapeHTML(String(r.user_id).slice(0,8))+'</small></td><td>'+Number(r.rating)+'/5</td><td>'+escapeHTML(r.review_text||'')+'</td><td>'+escapeHTML(r.status)+'</td><td>'+(r.status!=='published'?'<button type="button" data-action="moderate-product-review" data-id="'+escapeHTML(r.id)+'" data-status="published">Publish</button> ':'')+(r.status!=='rejected'?'<button type="button" data-action="moderate-product-review" data-id="'+escapeHTML(r.id)+'" data-status="rejected">Reject</button>':'')+'</td></tr>').join('')+'</tbody></table></div>'+((data||[]).length?'':'<div class="empty">No product reviews yet.</div>');
  }else if(which==='reports'){
   const {data,error}=await db.from('shopnova_product_reports').select('id,product_id,user_id,reason,details,status,admin_note,created_at,products(name)').order('created_at',{ascending:false}).limit(200);
   if(error){body.textContent=error.message;return}
@@ -2706,6 +2706,7 @@ document.addEventListener("click",event=>{
  if(action==="open-product"&&productId){openProductDetails(productId);return}
  if(action==="toggle-compare"&&productId){toggleCompareProduct(productId);return}
  if(action==="submit-product-review"&&button.dataset.orderItemId){submitProductReview(button.dataset.orderItemId);return}
+ if(action==="moderate-product-review"&&button.dataset.id&&button.dataset.status){moderateProductReview(button.dataset.id,button.dataset.status);return}
  if(action==="open-reviews"&&productId){openProductReviews(productId);return}
  if(action==="open-report"&&productId){openProductReport(productId);return}
  if(action==="visit-seller"&&button.dataset.seller){openSellerStorefront(button.dataset.seller);return}
